@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#14532d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AI Golf Coach">
+  <title>My AI Golf Coach - 自分専用AIゴルフコーチ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome (Icons) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Google Fonts (Noto Sans JP & Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            golf: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+              950: '#052e16',
+            }
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f4f7f5;
+    }
+    /* Custom scrollbar for smooth feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Smooth fade animation */
+    .fade-in {
+      animation: fadeIn 0.25s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom checkbox styling */
+    .drill-checkbox:checked + div .drill-title {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification (alert()の代わりに使用) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-golf-950 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all duration-300">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-golf-400"></i>
+    <span id="toast-message">保存しました</span>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-golf-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-golf-200">
+          <i class="fa-solid fa-golf-ball-tee text-lg"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">My AI Golf Coach</h1>
+          <p class="text-[11px] text-golf-200/90">自分専用スイング診断＆スコア管理</p>
+        </div>
+      </div>
+      <div id="storage-status-badge" class="hidden sm:flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full text-golf-100">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>ブラウザ自動保存中</span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-golf-950/60 border-t border-white/10">
+      <div class="max-w-5xl mx-auto px-2 sm:px-6 flex">
+        <button data-tab="swing" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-emerald-400 text-white">
+          <i class="fa-solid fa-video"></i>
+          <span>スイング診断</span>
+        </button>
+        <button data-tab="round" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
+          <i class="fa-solid fa-flag"></i>
+          <span>ラウンド記録</span>
+        </button>
+        <button data-tab="practice" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
+          <i class="fa-solid fa-list-check"></i>
+          <span>練習メニュー</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Storage Warning Banner -->
+  <div id="storage-warning-banner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+        <span id="storage-warning-text">現在の画面（プレビュー/プライベート閲覧）では永続保存が制限される場合があります。JSONバックアップの活用をおすすめします。</span>
+      </div>
+      <button type="button" id="jump-backup-btn" class="font-bold underline hover:text-amber-700">バックアップへ</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== TAB 1: スイング診断 ==================== -->
+    <section id="tab-swing" class="tab-content fade-in space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Video Upload & Player -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h2 class="font-bold text-golf-900 flex items-center gap-2 mb-3">
+              <i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>
+              スイング動画のアップロード
+            </h2>
+
+            <!-- Dropzone -->
+            <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-golf-600 bg-slate-50 hover:bg-golf-50/40 rounded-xl p-6 text-center cursor-pointer transition-colors">
+              <input type="file" id="video-input" accept="video/*" class="hidden">
+              <div class="w-12 h-12 rounded-full bg-golf-100 text-golf-700 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-film text-xl"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">クリックまたはドラッグ＆ドロップで動画を選択</p>
+              <p class="text-xs text-slate-500 mt-1">MP4 / MOV / WebM（端末内でのみプレビュー再生されます）</p>
+            </div>
+
+            <!-- Video Preview Area -->
+            <div id="video-preview-container" class="hidden mt-4 space-y-3">
+              <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+                <video id="swing-video" controls playsinline class="w-full h-full object-contain"></video>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-semibold text-slate-600 mr-1"><i class="fa-solid fa-gauge-simple-high mr-1"></i>再生速度:</span>
+                  <button type="button" data-speed="0.25" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-golf-50">0.25x</button>
+                  <button type="button" data-speed="0.5" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-golf-50">0.5x</button>
+                  <button type="button" data-speed="1" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-golf-700 bg-golf-700 text-white">1.0x</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="video-filename" class="text-xs text-slate-500 truncate max-w-[140px]"></span>
+                  <button type="button" id="clear-video-btn" class="text-xs text-rose-600 hover:text-rose-700 font-medium px-2 py-1 rounded-lg hover:bg-rose-50">
+                    <i class="fa-solid fa-trash-can mr-1"></i>クリア
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Checkpoint Tips -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-crosshairs text-golf-700"></i>
+              スロー再生時のセルフチェックポイント
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label class="cursor-pointer">
+                <input type="checkbox" class="checkpoint-cb sr-only peer" value="アドレス（前傾・重心）" checked>
+                <div class="p-2.5 rounded-xl border border-slate-200 text-center text-xs font-medium text-slate-600 peer-checked:bg-golf-50 peer-checked:border-golf-600 peer-checked:text-golf-800 transition-all">
+                  <i class="fa-solid fa-1 text-[10px] block mb-1 opacity-70"></i>アドレス
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" class="checkpoint-cb sr-only peer" value="トップ（捻転・フェース角）" checked>
+                <div class="p-2.5 rounded-xl border border-slate-200 text-center text-xs font-medium text-slate-600 peer-checked:bg-golf-50 peer-checked:border-golf-600 peer-checked:text-golf-800 transition-all">
+                  <i class="fa-solid fa-2 text-[10px] block mb-1 opacity-70"></i>トップ
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" class="checkpoint-cb sr-only peer" value="インパクト（前傾維持・手元）" checked>
+                <div class="p-2.5 rounded-xl border border-slate-200 text-center text-xs font-medium text-slate-600 peer-checked:bg-golf-50 peer-checked:border-golf-600 peer-checked:text-golf-800 transition-all">
+                  <i class="fa-solid fa-3 text-[10px] block mb-1 opacity-70"></i>インパクト
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="checkbox" class="checkpoint-cb sr-only peer" value="フィニッシュ（バランス）">
+                <div class="p-2.5 rounded-xl border border-slate-200 text-center text-xs font-medium text-slate-600 peer-checked:bg-golf-50 peer-checked:border-golf-600 peer-checked:text-golf-800 transition-all">
+                  <i class="fa-solid fa-4 text-[10px] block mb-1 opacity-70"></i>フィニッシュ
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Concerns & Diagnosis Action -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+            <h2 class="font-bold text-golf-900 flex items-center gap-2">
+              <i class="fa-solid fa-user-doctor text-golf-700"></i>
+              悩み・診断条件の入力
+            </h2>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">今いちばん気になっている悩み（複数選択可）</label>
+              <div class="flex flex-wrap gap-2" id="concern-tags">
+                <button type="button" data-concern="スライス" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white transition-colors">スライス</button>
+                <button type="button" data-concern="フック" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors">フック</button>
+                <button type="button" data-concern="ダフリ" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors">ダフリ</button>
+                <button type="button" data-concern="トップ" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors">トップ</button>
+                <button type="button" data-concern="飛距離不足" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors">飛距離不足</button>
+                <button type="button" data-concern="ヘッドアップ" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors">ヘッドアップ</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="swing-club" class="block text-xs font-semibold text-slate-600 mb-1.5">使用クラブ</label>
+              <select id="swing-club" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                <option value="ドライバー（1W）">ドライバー（1W）</option>
+                <option value="フェアウェイウッド / UT">フェアウェイウッド / UT</option>
+                <option value="アイアン（7I）" selected>アイアン（7I）</option>
+                <option value="ウェッジ（アプローチ）">ウェッジ（アプローチ）</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="swing-note" class="block text-xs font-semibold text-slate-600 mb-1.5">補足メモ（任意）</label>
+              <textarea id="swing-note" rows="3" placeholder="例：切り返しで力んでしまう。フィニッシュでバランスを崩しやすい。" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600"></textarea>
+            </div>
+
+            <button type="button" id="diagnose-btn" class="w-full py-3 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              AIコーチに診断を依頼する（プレビュー）
+            </button>
+
+            <div class="pt-2 border-t border-slate-100">
+              <button type="button" id="copy-swing-prompt-btn" class="w-full py-2.5 px-4 rounded-xl bg-golf-50 hover:bg-golf-100 text-golf-800 border border-golf-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors">
+                <i class="fa-regular fa-copy"></i>
+                Google AI Studio用の診断プロンプトをコピー
+              </button>
+              <p class="text-[11px] text-slate-500 mt-1.5 text-center">※実際のAI動画解析は、動画をGoogle AI Studioに貼り付け、このプロンプトを添えるだけで無料で試せます。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnosis Result Card -->
+      <div id="diagnosis-result" class="hidden bg-white rounded-2xl shadow-sm border border-golf-200 overflow-hidden fade-in">
+        <div class="bg-golf-800 text-white px-5 py-3.5 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-robot text-emerald-300"></i>
+            <span class="font-bold text-sm">AIコーチ診断レポート（プロトタイプ・モック結果）</span>
+          </div>
+          <span id="diag-badge" class="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full">スライス対策</span>
+        </div>
+        <div class="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-5" id="diagnosis-content">
+          <!-- Dynamic Content -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ラウンド記録 ==================== -->
+    <section id="tab-round" class="tab-content hidden fade-in space-y-6">
+      <!-- Stats Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 mb-1">平均スコア</p>
+          <p class="text-2xl sm:text-3xl font-bold text-golf-900" id="stat-avg-score">--</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 mb-1">平均パット数</p>
+          <p class="text-2xl sm:text-3xl font-bold text-golf-800" id="stat-avg-putt">--</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 mb-1">平均OB・ペナルティ</p>
+          <p class="text-2xl sm:text-3xl font-bold text-amber-600" id="stat-avg-ob">--</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <p class="text-xs font-semibold text-slate-500 mb-1">最多のミス傾向</p>
+          <p class="text-lg sm:text-xl font-bold text-rose-600 truncate" id="stat-top-miss">--</p>
+        </div>
+      </div>
+
+      <!-- Score Chart & Form Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Input Form -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- GDO Scorecard Image OCR Card -->
+          <div class="bg-gradient-to-br from-golf-900 to-golf-800 rounded-2xl shadow-sm p-5 text-white">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                  <i class="fa-solid fa-camera-retro text-emerald-300"></i>
+                  GDOスコアカード画像から自動入力
+                </h2>
+                <p class="text-[11px] text-golf-100/90 mt-1 leading-relaxed">
+                  GDOスコアカードのスクショや写真をアップすると、AIがスコア・パット・日付等を読み取って下のフォームに自動入力します。
+                </p>
+              </div>
+              <span class="text-[10px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 px-2 py-0.5 rounded-full shrink-0">AI OCR</span>
+            </div>
+
+            <div id="scorecard-dropzone" class="border-2 border-dashed border-white/30 hover:border-emerald-300 bg-white/10 hover:bg-white/15 rounded-xl p-4 text-center cursor-pointer transition-colors">
+              <input type="file" id="scorecard-input" accept="image/*" class="hidden">
+              <div id="scorecard-upload-prompt" class="space-y-1.5">
+                <i class="fa-solid fa-image text-2xl text-emerald-200"></i>
+                <p class="text-xs font-semibold">クリックまたはドラッグ＆ドロップで画像を選択</p>
+                <p class="text-[10px] text-golf-200/80">PNG / JPG / WebP</p>
+              </div>
+              <div id="scorecard-loading" class="hidden py-2 space-y-2">
+                <i class="fa-solid fa-circle-notch fa-spin text-2xl text-emerald-300"></i>
+                <p class="text-xs font-semibold text-emerald-100">AIがスコアカードを読み取り中...</p>
+              </div>
+            </div>
+
+            <!-- Scorecard Thumbnail & Status -->
+            <div id="scorecard-preview-area" class="hidden mt-3 flex items-center gap-3 bg-white/10 rounded-xl p-2.5 border border-white/15">
+              <img id="scorecard-thumb" src="" alt="スコアカード" class="w-12 h-12 rounded-lg object-cover border border-white/20 shrink-0 bg-golf-950">
+              <div class="flex-1 min-w-0">
+                <p id="scorecard-filename" class="text-xs font-semibold truncate text-white"></p>
+                <p id="scorecard-status" class="text-[11px] text-emerald-200 mt-0.5"></p>
+              </div>
+              <button type="button" id="clear-scorecard-btn" title="クリア" class="text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/10">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <p id="scorecard-error" class="hidden mt-2.5 text-[11px] text-rose-200 bg-rose-950/50 border border-rose-400/30 rounded-lg px-3 py-2"></p>
+
+            <!-- Gemini API Key Settings (Optional, stored in localStorage) -->
+            <details class="mt-3 text-xs text-golf-100/90">
+              <summary class="cursor-pointer hover:text-white flex items-center gap-1.5 select-none font-medium">
+                <i class="fa-solid fa-key text-emerald-300 text-[10px]"></i>
+                Gemini APIキー設定（実際のAI画像解析を使う場合）
+              </summary>
+              <div class="mt-2 space-y-2 bg-golf-950/40 rounded-xl p-3 border border-white/10">
+                <p class="text-[10px] text-golf-200/80 leading-relaxed">
+                  Google AI Studioで取得した無料のAPIキーを入力すると、画像を自動解析できます。キーはこのブラウザ内（localStorage）にのみ保存されます。
+                </p>
+                <div class="flex gap-2">
+                  <input type="password" id="gemini-api-key-input" placeholder="AIza..." class="flex-1 min-w-0 rounded-lg bg-white/10 border border-white/20 px-2.5 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-emerald-300">
+                  <button type="button" id="save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-golf-950 font-bold text-xs shrink-0 transition-colors">
+                    保存
+                  </button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Manual Input Form -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h2 class="font-bold text-golf-900 flex items-center gap-2 mb-4">
+              <i class="fa-solid fa-pen-to-square text-golf-700"></i>
+              ラウンド結果を記録
+            </h2>
+            <form id="round-form" class="space-y-3.5">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">日付</label>
+                  <input type="date" id="round-date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">コース名</label>
+                  <input type="text" id="round-course" placeholder="例：〇〇カントリー" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">トータルスコア</label>
+                  <input type="number" id="round-score" min="50" max="200" placeholder="98" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">パット数</label>
+                  <input type="number" id="round-putts" min="10" max="80" placeholder="36" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">3パット回数</label>
+                  <input type="number" id="round-three-putts" min="0" max="18" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">OB・ペナルティ回数</label>
+                  <input type="number" id="round-ob" min="0" max="30" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">一番多かったミスの傾向</label>
+                <select id="round-miss" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600">
+                  <option value="スライス">スライス</option>
+                  <option value="フック">フック</option>
+                  <option value="ダフリ">ダフリ</option>
+                  <option value="トップ">トップ</option>
+                  <option value="アプローチのザックリ">アプローチのザックリ</option>
+                  <option value="バンカー">バンカー</option>
+                  <option value="パター">パター</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">メモ・振り返り</label>
+                <textarea id="round-memo" rows="2" placeholder="例：後半バテてドライバーが右に出た" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-golf-600/30 focus:border-golf-600"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors">
+                <i class="fa-solid fa-plus"></i>
+                記録を保存する
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Score Chart & History -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Simple SVG Score Chart -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h3 class="text-sm font-bold text-golf-900 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-chart-line text-golf-700"></i>
+              スコア推移グラフ
+            </h3>
+            <div id="score-chart-container" class="w-full h-44 flex items-center justify-center bg-slate-50 rounded-xl border border-slate-100 p-2">
+              <!-- SVG rendered by JS -->
+            </div>
+          </div>
+
+          <!-- History Cards -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-golf-700"></i>
+                保存されたラウンド履歴（<span id="round-count">0</span>件）
+              </h3>
+            </div>
+            <div id="round-list" class="space-y-3">
+              <!-- Cards rendered by JS -->
+            </div>
+          </div>
+
+          <!-- Data Backup & Restore -->
+          <div id="backup-section" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-golf-900 flex items-center gap-2">
+                <i class="fa-solid fa-database text-golf-700"></i>
+                データのバックアップ・復元（JSON）
+              </h3>
+              <span id="storage-mode-label" class="text-[11px] text-slate-500">保存先: 確認中</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              ブラウザのキャッシュ削除や端末変更に備えて、ラウンド記録をJSONファイルとして書き出し・読み込みできます。
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" id="export-json-btn" class="px-3.5 py-2 rounded-xl bg-golf-50 hover:bg-golf-100 text-golf-800 border border-golf-200 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-file-export"></i>
+                JSONを書き出し
+              </button>
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors">
+                <i class="fa-solid fa-file-import"></i>
+                JSONを読み込み
+                <input type="file" id="import-json-input" accept="application/json,.json" class="hidden">
+              </label>
+              <button type="button" id="restore-samples-btn" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-rotate-left"></i>
+                サンプルに戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 練習メニュー提案 ==================== -->
+    <section id="tab-practice" class="tab-content hidden fade-in space-y-6">
+      <!-- Control Header -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-golf-900 flex items-center gap-2">
+            <i class="fa-solid fa-dumbbell text-golf-700"></i>
+            次回練習メニュー（自動生成）
+          </h2>
+          <p id="practice-analysis-summary" class="text-xs text-slate-500 mt-1">直近のラウンド記録を分析して最適なメニューを作成します。</p>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl shrink-0">
+          <button type="button" data-duration="30" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600">30分</button>
+          <button type="button" data-duration="60" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-golf-800 shadow-sm">60分</button>
+          <button type="button" data-duration="90" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600">90分</button>
+        </div>
+      </div>
+
+      <!-- Checklist Progress -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span class="text-slate-600">今日の練習進捗</span>
+          <span id="practice-progress-text" class="text-golf-800">0 / 0 完了</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="practice-progress-bar" class="h-full bg-golf-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div id="practice-menu-list" class="space-y-3 pt-2">
+          <!-- Drills rendered by JS -->
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+          <button type="button" id="copy-round-prompt-btn" class="flex-1 py-3 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 transition-colors">
+            <i class="fa-regular fa-copy"></i>
+            直近データをまとめたAIチャット相談用プロンプトをコピー
+          </button>
+          <button type="button" id="reset-checks-btn" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
+            チェックをリセット
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 bg-white mt-auto">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+      My AI Golf Coach (Prototype) — データはブラウザ保存（またはJSONバックアップ）で管理されます。
+    </div>
+  </footer>
+
+  <script>
+    // =====================================================
+    // グローバル状態管理 & ストレージ永続化ヘルパー
+    // =====================================================
+    const STORAGE_KEY_ROUNDS = 'ai_golf_coach_rounds_v1';
+    const STORAGE_KEY_CHECKS = 'ai_golf_coach_checks_v1';
+    const STORAGE_KEY_API_KEY = 'ai_golf_coach_gemini_key_v1';
+    const memoryStorage = {};
+
+    let rounds = [];
+    let checkedDrills = {};
+    let geminiApiKey = '';
+    let selectedDuration = 60;
+    let selectedConcerns = new Set(['スライス']);
+    let storageMode = 'localStorage';
+
+    const SAMPLE_ROUNDS = [
+      {
+        id: 'sample-1',
+        date: '2026-10-12',
+        course: 'グリーンヒルズCC',
+        score: 102,
+        putts: 38,
+        threePutts: 3,
+        ob: 3,
+        miss: 'スライス',
+        memo: 'ティーショットが右に抜けてOBが出た。'
+      },
+      {
+        id: 'sample-2',
+        date: '2026-11-03',
+        course: 'レイクサイドGC',
+        score: 97,
+        putts: 35,
+        threePutts: 2,
+        ob: 2,
+        miss: 'スライス',
+        memo: 'アイアンの方向性は良くなってきた。'
+      },
+      {
+        id: 'sample-3',
+        date: '2026-11-24',
+        course: 'サニーバレーCC',
+        score: 94,
+        putts: 34,
+        threePutts: 1,
+        ob: 1,
+        miss: 'アプローチのザックリ',
+        memo: 'OBが減ってベスト更新！次は寄せを安定させたい。'
+      }
+    ];
+
+    function safeReadStorage(key) {
+      try {
+        const val = window.localStorage.getItem(key);
+        if (val !== null) return val;
+      } catch (e) {
+        storageMode = 'memory';
+      }
+      try {
+        if (window.name && window.name.startsWith('AI_GOLF_COACH_STATE:')) {
+          const parsed = JSON.parse(window.name.slice('AI_GOLF_COACH_STATE:'.length));
+          if (parsed && Object.prototype.hasOwnProperty.call(parsed, key)) {
+            return parsed[key];
+          }
+        }
+      } catch (e) {}
+      return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+    }
+
+    function safeWriteStorage(key, value) {
+      let localOk = false;
+      try {
+        window.localStorage.setItem(key, value);
+        localOk = true;
+      } catch (e) {
+        localOk = false;
+      }
+      memoryStorage[key] = value;
+
+      // window.name fallback helps survive reloads in some sandboxed frames
+      try {
+        let current = {};
+        if (window.name && window.name.startsWith('AI_GOLF_COACH_STATE:')) {
+          current = JSON.parse(window.name.slice('AI_GOLF_COACH_STATE:'.length)) || {};
+        }
+        current[key] = value;
+        const serialized = 'AI_GOLF_COACH_STATE:' + JSON.stringify(current);
+        if (serialized.length < 500000) {
+          window.name = serialized;
+        }
+      } catch (e) {}
+
+      storageMode = localOk ? 'localStorage' : 'fallback';
+      updateStorageBadge();
+      return localOk;
+    }
+
+    function safeRemoveStorage(key) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch (e) {}
+      delete memoryStorage[key];
+    }
+
+    function updateStorageBadge() {
+      const badge = document.getElementById('storage-status-badge');
+      const label = document.getElementById('storage-mode-label');
+      const banner = document.getElementById('storage-warning-banner');
+      const isSandboxed = window.self !== window.top;
+
+      if (storageMode === 'localStorage') {
+        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>ブラウザ自動保存中</span>`;
+        if (label) label.textContent = '保存先: localStorage';
+        if (banner && isSandboxed) banner.classList.remove('hidden');
+      } else {
+        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span><span>一時保存モード</span>`;
+        if (label) label.textContent = '保存先: 一時メモリ（要JSONバックアップ）';
+        if (banner) banner.classList.remove('hidden');
+      }
+    }
+
+    function loadData() {
+      try {
+        const savedRounds = safeReadStorage(STORAGE_KEY_ROUNDS);
+        if (savedRounds) {
+          const parsed = JSON.parse(savedRounds);
+          rounds = Array.isArray(parsed) ? parsed : [...SAMPLE_ROUNDS];
+        } else {
+          rounds = [...SAMPLE_ROUNDS];
+          saveRounds();
+        }
+      } catch (e) {
+        console.warn('load rounds failed:', e);
+        rounds = [...SAMPLE_ROUNDS];
+      }
+      try {
+        const savedChecks = safeReadStorage(STORAGE_KEY_CHECKS);
+        checkedDrills = savedChecks ? JSON.parse(savedChecks) : {};
+      } catch (e) {
+        checkedDrills = {};
+      }
+      try {
+        geminiApiKey = safeReadStorage(STORAGE_KEY_API_KEY) || '';
+        const keyInput = document.getElementById('gemini-api-key-input');
+        if (keyInput && geminiApiKey) keyInput.value = geminiApiKey;
+      } catch (e) {}
+      updateStorageBadge();
+    }
+
+    function saveApiKey() {
+      const keyInput = document.getElementById('gemini-api-key-input');
+      if (!keyInput) return;
+      geminiApiKey = keyInput.value.trim();
+      if (geminiApiKey) {
+        const ok = safeWriteStorage(STORAGE_KEY_API_KEY, geminiApiKey);
+        showToast(ok ? 'Gemini APIキーを保存しました' : 'APIキーを一時保存しました（ブラウザ制限あり）');
+      } else {
+        safeRemoveStorage(STORAGE_KEY_API_KEY);
+        showToast('Gemini APIキーをクリアしました');
+      }
+    }
+
+    function saveRounds() {
+      return safeWriteStorage(STORAGE_KEY_ROUNDS, JSON.stringify(rounds));
+    }
+
+    function saveChecks() {
+      return safeWriteStorage(STORAGE_KEY_CHECKS, JSON.stringify(checkedDrills));
+    }
+
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-message');
+      if (!toast || !icon || !msg) return;
+
+      msg.textContent = message;
+      icon.className = isError
+        ? 'fa-solid fa-circle-exclamation text-rose-400'
+        : 'fa-solid fa-circle-check text-emerald-400';
+
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+
+    async function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast('プロンプトをクリップボードにコピーしました！');
+      } catch (e) {
+        console.error(e);
+        showToast('コピーに失敗しました', true);
+      }
+    }
+
+    // =====================================================
+    // タブ切り替え
+    // =====================================================
+    function switchTab(target) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === target;
+        b.classList.toggle('border-emerald-400', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('border-transparent', !active);
+        b.classList.toggle('text-golf-200/80', !active);
+      });
+      document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+      const activeSec = document.getElementById(`tab-${target}`);
+      if (activeSec) activeSec.classList.remove('hidden');
+
+      if (target === 'round') renderRounds();
+      if (target === 'practice') renderPracticeMenu();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    const jumpBackupBtn = document.getElementById('jump-backup-btn');
+    if (jumpBackupBtn) {
+      jumpBackupBtn.addEventListener('click', () => {
+        switchTab('round');
+        const section = document.getElementById('backup-section');
+        if (section) section.scrollIntoView({ behavior: 'smooth' });
+      });
+    }
+
+    // =====================================================
+    // TAB 1: スイング診断
+    // =====================================================
+    const dropzone = document.getElementById('dropzone');
+    const videoInput = document.getElementById('video-input');
+    const videoPreviewContainer = document.getElementById('video-preview-container');
+    const swingVideo = document.getElementById('swing-video');
+    const videoFilename = document.getElementById('video-filename');
+    const clearVideoBtn = document.getElementById('clear-video-btn');
+    let currentVideoUrl = null;
+
+    function handleVideoFile(file) {
+      if (!file || !file.type.startsWith('video/')) {
+        showToast('動画ファイル（MP4 / MOV / WebM）を選択してください', true);
+        return;
+      }
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(file);
+      swingVideo.src = currentVideoUrl;
+      swingVideo.playbackRate = 1;
+      videoFilename.textContent = file.name;
+      videoPreviewContainer.classList.remove('hidden');
+      showToast('動画を読み込みました');
+    }
+
+    dropzone.addEventListener('click', () => videoInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-golf-600', 'bg-golf-50/60');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-golf-600', 'bg-golf-50/60');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-golf-600', 'bg-golf-50/60');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleVideoFile(e.dataTransfer.files[0]);
+      }
+    });
+    videoInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleVideoFile(e.target.files[0]);
+      }
+    });
+    clearVideoBtn.addEventListener('click', () => {
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = null;
+      swingVideo.removeAttribute('src');
+      swingVideo.load();
+      videoInput.value = '';
+      videoPreviewContainer.classList.add('hidden');
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const speed = parseFloat(btn.dataset.speed);
+        swingVideo.playbackRate = speed;
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-golf-50';
+        });
+        btn.className = 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-golf-700 bg-golf-700 text-white';
+      });
+    });
+
+    document.querySelectorAll('.concern-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const c = btn.dataset.concern;
+        if (selectedConcerns.has(c)) {
+          selectedConcerns.delete(c);
+          btn.className = 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors';
+        } else {
+          selectedConcerns.add(c);
+          btn.className = 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white transition-colors';
+        }
+      });
+    });
+
+    document.getElementById('diagnose-btn').addEventListener('click', () => {
+      const club = document.getElementById('swing-club').value;
+      const concerns = Array.from(selectedConcerns);
+      const mainConcern = concerns[0] || 'スライス';
+      const resultEl = document.getElementById('diagnosis-result');
+      const contentEl = document.getElementById('diagnosis-content');
+      document.getElementById('diag-badge').textContent = `${club} / ${mainConcern}対策`;
+
+      const mockReports = {
+        'スライス': {
+          good: 'アドレス時の前傾角度とボールとの距離が安定しています。フィニッシュまでしっかり振り切れている点も好印象です。',
+          improve: '切り返しからダウンスイングにかけて右肩が前に出やすく、アウトサイドイン軌道になっている可能性があります。',
+          drill: '右脇にタオルを挟み、落とさないようにハーフスイングでインサイドから振るドリルを15球行いましょう。'
+        },
+        'フック': {
+          good: 'しっかり左足へ体重移動ができており、スイングのテンポが一定で力強さがあります。',
+          improve: 'インパクト付近でフェースが早く閉じすぎており、手先でのローテーションが強くなっています。',
+          drill: 'スリークォーターショットで、フォローでフェース面を目標方向に向け続ける意識で打ちましょう。'
+        },
+        'ダフリ': {
+          good: 'テークバックでの上半身の捻転が十分に確保されており、飛距離が出る素質があります。',
+          improve: 'ダウンスイングで頭と重心が右足に残りやすく、最下点がボールの手前にズレています。',
+          drill: 'ボールの5cm手前にティーやテープを置き、それに触れずにボールだけクリーンに打つ練習が効果的です。'
+        },
+        'トップ': {
+          good: 'スイングプレーンが安定しており、フィニッシュのバランスも崩れていません。',
+          improve: 'インパクト前に顎が上がる・前傾が起き上がる動きが見られます。',
+          drill: 'インパクト後も1秒間だけボールがあった位置を見続ける「残し意識」でハーフショットを行いましょう。'
+        }
+      };
+      const report = mockReports[mainConcern] || mockReports['スライス'];
+
+      contentEl.innerHTML = `
+        <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-100">
+          <h4 class="text-xs font-bold text-emerald-800 mb-1.5"><i class="fa-solid fa-thumbs-up mr-1.5"></i>良い点</h4>
+          <p class="text-xs text-slate-700 leading-relaxed">${report.good}</p>
+        </div>
+        <div class="bg-amber-50/70 rounded-xl p-4 border border-amber-100">
+          <h4 class="text-xs font-bold text-amber-800 mb-1.5"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>改善ポイント</h4>
+          <p class="text-xs text-slate-700 leading-relaxed">${report.improve}</p>
+        </div>
+        <div class="bg-golf-50 rounded-xl p-4 border border-golf-200">
+          <h4 class="text-xs font-bold text-golf-900 mb-1.5"><i class="fa-solid fa-dumbbell mr-1.5"></i>おすすめ修正ドリル</h4>
+          <p class="text-xs text-slate-700 leading-relaxed">${report.drill}</p>
+        </div>
+      `;
+      resultEl.classList.remove('hidden');
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast('診断プレビューを表示しました');
+    });
+
+    document.getElementById('copy-swing-prompt-btn').addEventListener('click', () => {
+      const club = document.getElementById('swing-club').value;
+      const concerns = Array.from(selectedConcerns).join('、') || '特になし';
+      const note = document.getElementById('swing-note').value.trim();
+      const checkpoints = Array.from(document.querySelectorAll('.checkpoint-cb:checked')).map(cb => cb.value).join('、') || 'スイング全体';
+
+      const prompt = `あなたは私の専属ゴルフコーチです。添付したスイング動画を分析し、以下の観点で具体的かつ分かりやすくアドバイスしてください。
+
+【診断条件】
+- 使用クラブ：${club}
+- 現在の悩み：${concerns}
+- 重点チェック項目：${checkpoints}
+${note ? `- 補足メモ：${note}\n` : ''}
+【出力してほしい内容】
+1. 良い点（2つ）
+2. 改善すべき点（優先順位順に最大3つ）
+3. 次の練習場でそのまま試せる具体的な修正ドリル（2つ）`;
+
+      copyTextToClipboard(prompt);
+    });
+
+    // =====================================================
+    // TAB 2: ラウンド記録 & GDOスコアカード画像OCR
+    // =====================================================
+    document.getElementById('round-date').valueAsDate = new Date();
+
+    const scorecardDropzone = document.getElementById('scorecard-dropzone');
+    const scorecardInput = document.getElementById('scorecard-input');
+    const scorecardUploadPrompt = document.getElementById('scorecard-upload-prompt');
+    const scorecardLoading = document.getElementById('scorecard-loading');
+    const scorecardPreviewArea = document.getElementById('scorecard-preview-area');
+    const scorecardThumb = document.getElementById('scorecard-thumb');
+    const scorecardFilename = document.getElementById('scorecard-filename');
+    const scorecardStatus = document.getElementById('scorecard-status');
+    const scorecardError = document.getElementById('scorecard-error');
+    const clearScorecardBtn = document.getElementById('clear-scorecard-btn');
+    const saveApiKeyBtn = document.getElementById('save-api-key-btn');
+    if (saveApiKeyBtn) saveApiKeyBtn.addEventListener('click', saveApiKey);
+
+    scorecardDropzone.addEventListener('click', () => scorecardInput.click());
+    scorecardDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      scorecardDropzone.classList.add('border-emerald-300', 'bg-white/20');
+    });
+    scorecardDropzone.addEventListener('dragleave', () => {
+      scorecardDropzone.classList.remove('border-emerald-300', 'bg-white/20');
+    });
+    scorecardDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      scorecardDropzone.classList.remove('border-emerald-300', 'bg-white/20');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleScorecardImage(e.dataTransfer.files[0]);
+      }
+    });
+    scorecardInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleScorecardImage(e.target.files[0]);
+      }
+    });
+
+    clearScorecardBtn.addEventListener('click', () => {
+      scorecardInput.value = '';
+      scorecardThumb.src = '';
+      scorecardPreviewArea.classList.add('hidden');
+      scorecardError.classList.add('hidden');
+      scorecardStatus.textContent = '';
+    });
+
+    async function fetchGeminiWithBackoff(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      let lastError = null;
+      for (let i = 0; i < maxRetries; i++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) return response;
+          if (response.status === 429 || response.status >= 500) {
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
+          return response;
+        } catch (err) {
+          lastError = err;
+          if (i === maxRetries - 1) {
+            throw new Error(`ネットワーク通信に失敗しました（CORS/ブロック/オフラインの可能性）: ${err?.message || 'Failed to fetch'}`);
+          }
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+      throw lastError || new Error('通信に失敗しました');
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          const base64 = result.split(',')[1];
+          resolve({ base64, dataUrl: result });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function discoverAvailableModels(apiKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timer);
+        if (!res.ok) return [];
+        const data = await res.json();
+        const models = (data.models || [])
+          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map(m => m.name.replace(/^models\//, ''))
+          .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('tts'));
+
+        models.sort((a, b) => {
+          const aFlash = a.includes('flash') ? 0 : 1;
+          const bFlash = b.includes('flash') ? 0 : 1;
+          if (aFlash !== bFlash) return aFlash - bFlash;
+          return b.localeCompare(a);
+        });
+        return models;
+      } catch (e) {
+        console.warn('Model discovery failed:', e);
+        return [];
+      }
+    }
+
+    async function handleScorecardImage(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast('画像ファイル（PNG / JPGなど）を選択してください', true);
+        return;
+      }
+
+      scorecardError.classList.add('hidden');
+      scorecardUploadPrompt.classList.add('hidden');
+      scorecardLoading.classList.remove('hidden');
+
+      try {
+        const { base64, dataUrl } = await fileToBase64(file);
+        scorecardThumb.src = dataUrl;
+        scorecardFilename.textContent = file.name;
+        scorecardPreviewArea.classList.remove('hidden');
+
+        if (!geminiApiKey) {
+          scorecardStatus.textContent = 'APIキーが未設定のため、自動解析をスキップしました。';
+          scorecardError.textContent = '画像を読み取りたい場合は、すぐ下の「Gemini APIキー設定」に無料のAPIキーを入力して保存してください。今はそのまま下のフォームへ手動入力できます。';
+          scorecardError.classList.remove('hidden');
+          showToast('APIキーを設定すると自動入力が使えます');
+          return;
+        }
+
+        scorecardStatus.textContent = '利用可能なモデルを検索中...';
+        const discovered = await discoverAvailableModels(geminiApiKey);
+        const fallbackModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+        const modelsToTry = discovered.length > 0 ? discovered : fallbackModels;
+
+        const promptText = `この画像はゴルフのスコアカード（特にGDOスコアカード等）です。画像から以下の情報を読み取り、JSON形式で返してください。画像に明記されていない項目はnullまたは妥当な数値（0）にしてください。
+- date: プレー日（YYYY-MM-DD形式。年が不明な場合は現在の年2026を使用）
+- course: ゴルフ場・コース名
+- score: トータルスコア（数値）
+- putts: トータルパット数（数値）
+- threePutts: 3パット以上のホール回数（各ホールのパット数から数える。分からなければ0）
+- ob: OB・ペナルティの回数（記載があれば数える。分からなければ0）
+- miss: 主なミス傾向（"スライス", "フック", "ダフリ", "トップ", "アプローチのザックリ", "バンカー", "パター" のいずれかに該当しそうなら選択、不明ならnull）
+- memo: 読み取った際の簡単な補足（OUT/INのスコア内訳など）`;
+
+        const payload = {
+          contents: [{
+            role: "user",
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType: file.type || "image/png",
+                  data: base64
+                }
+              }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                date: { type: "STRING", nullable: true },
+                course: { type: "STRING", nullable: true },
+                score: { type: "INTEGER", nullable: true },
+                putts: { type: "INTEGER", nullable: true },
+                threePutts: { type: "INTEGER", nullable: true },
+                ob: { type: "INTEGER", nullable: true },
+                miss: { type: "STRING", nullable: true },
+                memo: { type: "STRING", nullable: true }
+              }
+            }
+          }
+        };
+
+        let response = null;
+        let usedModel = '';
+        let lastNetworkError = null;
+        for (const model of modelsToTry) {
+          usedModel = model;
+          scorecardStatus.textContent = `${model} で解析中...`;
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+          try {
+            response = await fetchGeminiWithBackoff(apiUrl, payload, 2);
+          } catch (netErr) {
+            lastNetworkError = netErr;
+            continue;
+          }
+          if (response && response.ok) break;
+          if (!response || response.status !== 404) break;
+        }
+
+        if (!response && lastNetworkError) {
+          throw new Error('ブラウザのサンドボックス/拡張機能/ネットワーク制限により Gemini API に直接接続できませんでした。');
+        }
+        if (!response || !response.ok) {
+          const status = response ? response.status : '通信失敗';
+          if (status === 403) throw new Error('APIキーが無効、または権限がありません (403)。');
+          if (status === 404) throw new Error('利用可能なAIモデルが見つかりませんでした (404)。');
+          throw new Error(`APIエラー (${status})`);
+        }
+
+        const result = await response.json();
+        const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!jsonText) throw new Error('画像からスコア情報を抽出できませんでした。');
+
+        const parsed = JSON.parse(jsonText);
+        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) document.getElementById('round-date').value = parsed.date;
+        if (parsed.course) document.getElementById('round-course').value = parsed.course;
+        if (parsed.score != null) document.getElementById('round-score').value = parsed.score;
+        if (parsed.putts != null) document.getElementById('round-putts').value = parsed.putts;
+        if (parsed.threePutts != null) document.getElementById('round-three-putts').value = parsed.threePutts;
+        if (parsed.ob != null) document.getElementById('round-ob').value = parsed.ob;
+        if (parsed.miss) {
+          const missSelect = document.getElementById('round-miss');
+          if (Array.from(missSelect.options).some(opt => opt.value === parsed.miss)) missSelect.value = parsed.miss;
+        }
+        if (parsed.memo) document.getElementById('round-memo').value = parsed.memo;
+
+        scorecardStatus.textContent = `自動入力完了！（${usedModel}）下のフォームを確認して保存してください。`;
+        showToast('スコアカードを読み取り、フォームに入力しました！');
+      } catch (err) {
+        console.error(err);
+        scorecardStatus.textContent = '読み取りに失敗しました';
+        scorecardError.textContent = `解析エラー: ${err.message || '手動で入力してください。'}`;
+        scorecardError.classList.remove('hidden');
+        showToast('スコアカードの読み取りに失敗しました', true);
+      } finally {
+        scorecardLoading.classList.add('hidden');
+        scorecardUploadPrompt.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('round-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newRound = {
+        id: 'round-' + Date.now(),
+        date: document.getElementById('round-date').value,
+        course: document.getElementById('round-course').value.trim(),
+        score: parseInt(document.getElementById('round-score').value, 10),
+        putts: parseInt(document.getElementById('round-putts').value, 10),
+        threePutts: parseInt(document.getElementById('round-three-putts').value, 10) || 0,
+        ob: parseInt(document.getElementById('round-ob').value, 10) || 0,
+        miss: document.getElementById('round-miss').value,
+        memo: document.getElementById('round-memo').value.trim()
+      };
+      rounds.push(newRound);
+      rounds.sort((a, b) => new Date(a.date) - new Date(b.date));
+      const persisted = saveRounds();
+      e.target.reset();
+      document.getElementById('round-date').valueAsDate = new Date();
+      renderRounds();
+      showToast(persisted ? 'ラウンド記録を保存しました！' : '記録を反映しました（ブラウザ制限のためJSON書き出しも推奨）');
+    });
+
+    function deleteRound(id) {
+      rounds = rounds.filter(r => r.id !== id);
+      saveRounds();
+      renderRounds();
+      showToast('記録を削除しました');
+    }
+
+    // JSON Export / Import / Sample Restore
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        rounds,
+        checkedDrills
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ai-golf-coach-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップを書き出しました');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const importedRounds = Array.isArray(data) ? data : data.rounds;
+        if (!Array.isArray(importedRounds)) throw new Error('rounds配列が見つかりません');
+        rounds = importedRounds
+          .filter(r => r && r.course && typeof r.score === 'number')
+          .map((r, idx) => ({
+            id: r.id || `imported-${Date.now()}-${idx}`,
+            date: r.date || '2026-01-01',
+            course: String(r.course),
+            score: Number(r.score),
+            putts: Number(r.putts ?? 36),
+            threePutts: Number(r.threePutts ?? 0),
+            ob: Number(r.ob ?? 0),
+            miss: r.miss || 'スライス',
+            memo: r.memo || ''
+          }))
+          .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+        if (data && data.checkedDrills && typeof data.checkedDrills === 'object') {
+          checkedDrills = data.checkedDrills;
+          saveChecks();
+        }
+        saveRounds();
+        renderRounds();
+        renderPracticeMenu();
+        showToast(`${rounds.length}件のラウンド記録を復元しました！`);
+      } catch (err) {
+        console.error(err);
+        showToast('JSONの読み込みに失敗しました', true);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('restore-samples-btn').addEventListener('click', () => {
+      rounds = [...SAMPLE_ROUNDS];
+      saveRounds();
+      renderRounds();
+      showToast('サンプルデータに戻しました');
+    });
+
+    function getMissStats() {
+      if (rounds.length === 0) return null;
+      const counts = {};
+      rounds.forEach(r => {
+        counts[r.miss] = (counts[r.miss] || 0) + 1;
+      });
+      return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    function renderRounds() {
+      const listEl = document.getElementById('round-list');
+      const countEl = document.getElementById('round-count');
+      countEl.textContent = rounds.length;
+
+      if (rounds.length === 0) {
+        document.getElementById('stat-avg-score').textContent = '--';
+        document.getElementById('stat-avg-putt').textContent = '--';
+        document.getElementById('stat-avg-ob').textContent = '--';
+        document.getElementById('stat-top-miss').textContent = '--';
+        listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-400 text-sm">まだラウンド記録がありません。左のフォームから追加してください。</div>`;
+        renderScoreChart();
+        return;
+      }
+
+      const avgScore = (rounds.reduce((s, r) => s + r.score, 0) / rounds.length).toFixed(1);
+      const avgPutts = (rounds.reduce((s, r) => s + r.putts, 0) / rounds.length).toFixed(1);
+      const avgOb = (rounds.reduce((s, r) => s + r.ob, 0) / rounds.length).toFixed(1);
+      const topMiss = getMissStats();
+
+      document.getElementById('stat-avg-score').textContent = avgScore;
+      document.getElementById('stat-avg-putt').textContent = avgPutts;
+      document.getElementById('stat-avg-ob').textContent = avgOb;
+      document.getElementById('stat-top-miss').textContent = topMiss;
+
+      const reversed = [...rounds].reverse();
+      listEl.innerHTML = reversed.map(r => `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 hover:border-golf-200 transition-colors">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3.5">
+              <div class="w-14 h-14 rounded-xl bg-golf-900 text-white flex flex-col items-center justify-center shrink-0">
+                <span class="text-[10px] text-golf-200 leading-none">SCORE</span>
+                <span class="text-xl font-bold leading-tight">${r.score}</span>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="font-bold text-slate-800 text-sm sm:text-base">${r.course}</h4>
+                  <span class="text-[11px] text-slate-400">${r.date}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-600">
+                  <span><i class="fa-solid fa-flag text-golf-700 mr-1"></i>パット: <strong>${r.putts}</strong> (3P: ${r.threePutts})</span>
+                  <span><i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i>OB: <strong>${r.ob}</strong></span>
+                  <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold border border-rose-100">${r.miss}</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="deleteRound('${r.id}')" title="削除" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+              <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+          </div>
+          ${r.memo ? `<p class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-slate-500 leading-relaxed"><i class="fa-regular fa-note-sticky mr-1.5 text-slate-400"></i>${r.memo}</p>` : ''}
+        </div>
+      `).join('');
+
+      renderScoreChart();
+    }
+
+    function renderScoreChart() {
+      const container = document.getElementById('score-chart-container');
+      if (rounds.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">データがありません</span>`;
+        return;
+      }
+
+      const data = rounds.slice(-10);
+      const w = 520, h = 150, padX = 36, padY = 24;
+      const scores = data.map(d => d.score);
+      const minS = Math.min(...scores) - 4;
+      const maxS = Math.max(...scores) + 4;
+      const range = Math.max(maxS - minS, 10);
+
+      const points = data.map((d, i) => {
+        const x = data.length === 1 ? w / 2 : padX + (i / (data.length - 1)) * (w - padX * 2);
+        const y = padY + ((maxS - d.score) / range) * (h - padY * 2);
+        return { x, y, ...d };
+      });
+
+      const polyline = points.map(p => `${p.x},${p.y}`).join(' ');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
+          <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="#e2e8f0" stroke-dasharray="4" />
+          <line x1="${padX}" y1="${h / 2}" x2="${w - padX}" y2="${h / 2}" stroke="#e2e8f0" stroke-dasharray="4" />
+          <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="#e2e8f0" stroke-dasharray="4" />
+          ${points.length > 1 ? `<polyline fill="none" stroke="#166534" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyline}" />` : ''}
+          ${points.map(p => `
+            <circle cx="${p.x}" cy="${p.y}" r="5" fill="#15803d" stroke="#ffffff" stroke-width="2" />
+            <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">${p.score}</text>
+            <text x="${p.x}" y="${h - 4}" text-anchor="middle" font-size="9" fill="#64748b">${p.date.slice(5)}</text>
+          `).join('')}
+        </svg>
+      `;
+    }
+
+    // =====================================================
+    // TAB 3: 練習メニュー提案
+    // =====================================================
+    document.querySelectorAll('.duration-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedDuration = parseInt(btn.dataset.duration, 10);
+        document.querySelectorAll('.duration-btn').forEach(b => {
+          b.className = 'duration-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600';
+        });
+        btn.className = 'duration-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-golf-800 shadow-sm';
+        renderPracticeMenu();
+      });
+    });
+
+    const MISS_DRILLS = {
+      'スライス': {
+        title: 'スライス修正・右脇締めハーフスイング',
+        desc: '右脇にタオルを挟み、落とさないようにインサイドから振る感覚を確認。フェースを少し閉じて構える意識で。'
+      },
+      'フック': {
+        title: 'フック修正・フェースローテーション抑制',
+        desc: 'スリークォーターショットで、フォローで手首を返さずに体の回転だけで目標方向へ運びます。'
+      },
+      'ダフリ': {
+        title: 'ダフリ修正・最下点コントロール練習',
+        desc: 'ボールの少し手前にティやタオルを置いて、触れずにクリーンにボールだけをヒットする練習。'
+      },
+      'トップ': {
+        title: 'トップ修正・前傾キープ＆ボール残し',
+        desc: '打った後も1秒間、元のボール位置を見続ける意識でスイング。伸び上がりを防ぎます。'
+      },
+      'アプローチのザックリ': {
+        title: '30yd以内アプローチの安定化',
+        desc: 'PW/SWで振り幅を「8時→4時」に固定し、手首を使わずに一定のテンポでクリーンヒットを狙います。'
+      },
+      'バンカー': {
+        title: '砂を薄く取るイメージドリル',
+        desc: '通常の練習場では、ティーを低めに刺してダフらせずに払う（またはマットを軽く擦る）感覚を養います。'
+      },
+      'パター': {
+        title: '距離感＆方向性リセット（仮想）',
+        desc: 'フェース面を真っ直ぐ引くテイクバックの確認と、肩の縦回転でストロークする素振りを集中して行います。'
+      }
+    };
+
+    function generateDrills() {
+      const topMiss = getMissStats() || 'スライス';
+      const avgPutts = rounds.length ? rounds.reduce((s, r) => s + r.putts, 0) / rounds.length : 36;
+      const avgOb = rounds.length ? rounds.reduce((s, r) => s + r.ob, 0) / rounds.length : 2;
+      const ratio = selectedDuration / 60;
+
+      const t = (min) => Math.max(5, Math.round((min * ratio) / 5) * 5);
+      const mainDrill = MISS_DRILLS[topMiss] || MISS_DRILLS['スライス'];
+
+      const drills = [
+        {
+          id: 'warmup',
+          time: t(10),
+          title: 'ウォーミングアップ（ストレッチ＆ウェッジ）',
+          desc: '肩甲骨・股関節のストレッチ後、AW/PWのハーフショットでリズムとミート率を整える。',
+          badge: '基礎'
+        },
+        {
+          id: 'main-miss',
+          time: t(20),
+          title: `課題集中：${mainDrill.title}`,
+          desc: `直近データで最も多かった「${topMiss}」対策。${mainDrill.desc}`,
+          badge: '最優先'
+        },
+        {
+          id: 'driver-ob',
+          time: t(15),
+          title: avgOb >= 2 ? 'OB撲滅・コントロールティーショット' : 'ティーショットの再現性チェック',
+          desc: avgOb >= 2
+            ? `平均OBが${avgOb.toFixed(1)}回とやや多め。フルスイングは封印し、8割の力感でフェアウェイ幅に収める練習。`
+            : '1球ごとにルーティンから入り、本番さながらの緊張感で狙った方向へ打ち分ける。',
+          badge: 'ティーショット'
+        },
+        {
+          id: 'short-game',
+          time: t(15),
+          title: avgPutts >= 35 ? 'スコアの要：30〜50yd寄せ＆パター素振り' : '仕上げのアプローチ（30〜50yd）',
+          desc: avgPutts >= 35
+            ? `平均パットが${avgPutts.toFixed(1)}打。寄せをピン近くへ運ぶ距離感づくりで3パットを減らしましょう。`
+            : '30yd・40yd・50ydのキャリー打ち分けを各5球ずつ行い、良いイメージで練習を締めくくる。',
+          badge: 'ショートゲーム'
+        }
+      ];
+      return { topMiss, avgPutts, avgOb, drills };
+    }
+
+    function renderPracticeMenu() {
+      const { topMiss, avgPutts, avgOb, drills } = generateDrills();
+      document.getElementById('practice-analysis-summary').textContent = rounds.length
+        ? `分析対象：${rounds.length}ラウンド（最多ミス：${topMiss} / 平均パット：${avgPutts.toFixed(1)} / 平均OB：${avgOb.toFixed(1)}）`
+        : 'ラウンド記録がまだないため、標準のスコアアップメニューを表示しています。';
+
+      const listEl = document.getElementById('practice-menu-list');
+      listEl.innerHTML = drills.map(d => {
+        const isChecked = !!checkedDrills[d.id];
+        return `
+          <label class="flex items-start gap-3.5 p-4 rounded-xl border border-slate-200 hover:border-golf-300 bg-slate-50/50 hover:bg-golf-50/30 cursor-pointer transition-all">
+            <input type="checkbox" class="drill-checkbox mt-1 w-5 h-5 accent-golf-700 rounded cursor-pointer" data-id="${d.id}" ${isChecked ? 'checked' : ''}>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="drill-title font-bold text-sm text-slate-800">${d.title}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-golf-100 text-golf-800">${d.badge}</span>
+                  <span class="text-xs font-bold text-golf-900 bg-white border border-slate-200 px-2 py-0.5 rounded-lg">${d.time}分</span>
+                </div>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${d.desc}</p>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.drill-checkbox').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          checkedDrills[e.target.dataset.id] = e.target.checked;
+          saveChecks();
+          updateProgress(drills);
+        });
+      });
+
+      updateProgress(drills);
+    }
+
+    function updateProgress(drills) {
+      const done = drills.filter(d => checkedDrills[d.id]).length;
+      const total = drills.length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('practice-progress-text').textContent = `${done} / ${total} 完了 (${pct}%)`;
+      document.getElementById('practice-progress-bar').style.width = `${pct}%`;
+    }
+
+    document.getElementById('reset-checks-btn').addEventListener('click', () => {
+      checkedDrills = {};
+      saveChecks();
+      renderPracticeMenu();
+      showToast('チェックをリセットしました');
+    });
+
+    document.getElementById('copy-round-prompt-btn').addEventListener('click', () => {
+      const recent = rounds.slice(-5);
+      const summaryLines = recent.map(r =>
+        `- ${r.date} / ${r.course} : スコア${r.score} (パット${r.putts}, 3パット${r.threePutts}回, OB${r.ob}回) / 最多ミス: ${r.miss}${r.memo ? ' / メモ: ' + r.memo : ''}`
+      ).join('\n');
+
+      const prompt = `あなたは私の専属ゴルフコーチです。以下の直近のラウンド記録を分析し、スコアアップに向けた課題と、次回の練習場（${selectedDuration}分）でやるべき具体的なメニュー・時間配分を提案してください。
+
+【直近のラウンド記録】
+${summaryLines || '記録なし'}
+
+【教えてほしいこと】
+1. 今のスコアから見える最大の伸びしろ（改善の優先順位）
+2. ${selectedDuration}分の練習場で取り組む具体的なドリルと時間配分
+3. 次のラウンドで意識すべきコースマネジメントのコツ（2つ）`;
+
+      copyTextToClipboard(prompt);
+    });
+
+    // 初期化
+    loadData();
+    renderRounds();
+    renderPracticeMenu();
+  </script>
+</body>
+</html>
