@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AI Golf Coach">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
   <title>My AI Golf Coach - 自分専用AIゴルフコーチ</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -243,7 +245,7 @@
         <div class="lg:col-span-5 space-y-4">
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
             <h2 class="font-bold text-golf-900 flex items-center gap-2">
-              <i class="fa-solid fa-user-doctor text-golf-700"></i>悩み・診断条件の入力
+              <i class="fa-solid fa-user-doctor text-golf-700"></i><span id="diag-options-title">悩み・診断条件の入力</span>
             </h2>
             <div id="swing-options" class="space-y-3">
               <div class="flex flex-wrap gap-2" id="concern-tags">
@@ -259,10 +261,9 @@
               </select>
             </div>
             <div id="putting-options" class="hidden space-y-3">
-              <div class="flex flex-wrap gap-2" id="putting-concern-tags">
-                <button type="button" data-pconcern="引っ掛け（左）" class="pconcern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white">引っ掛け（左）</button>
-                <button type="button" data-pconcern="押し出し（右）" class="pconcern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600">押し出し（右）</button>
-              </div>
+              <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                <i class="fa-solid fa-video mr-1"></i>パッティング分析は動画内のボール軌道とフェース向きを直接診断します（事前バイアスなし）。
+              </p>
               <div class="grid grid-cols-2 gap-2">
                 <select id="putter-type" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
                   <option value="ピン型">ピン型</option>
@@ -284,6 +285,22 @@
             <button type="button" id="copy-swing-prompt-btn" class="w-full py-2.5 px-4 rounded-xl bg-golf-50 text-golf-800 border border-golf-200 font-semibold text-xs">
               <span id="copy-prompt-btn-text">Google AI Studio用の診断プロンプトをコピー</span>
             </button>
+
+            <details class="pt-2 border-t border-slate-100 text-xs text-slate-700">
+              <summary class="cursor-pointer hover:text-golf-900 flex items-center justify-between gap-1.5 font-semibold">
+                <span class="flex items-center gap-1.5">
+                  <i class="fa-solid fa-key text-golf-700 text-[10px]"></i>Gemini APIキー設定（動画AI解析用）
+                </span>
+                <span id="swing-api-key-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">未設定</span>
+              </summary>
+              <div class="mt-2 space-y-2 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                <div class="flex gap-2">
+                  <input type="password" id="swing-gemini-api-key-input" placeholder="AIza..." class="flex-1 min-w-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800">
+                  <button type="button" id="swing-save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-golf-800 hover:bg-golf-900 text-white font-bold text-xs shrink-0">保存</button>
+                </div>
+                <p class="text-[10px] text-slate-500">「ラウンド記録」タブのAPIキー設定と自動で同期されます。</p>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -509,15 +526,17 @@
     const STORAGE_KEY_ROUNDS = 'ai_golf_coach_rounds_v1';
     const STORAGE_KEY_CHECKS = 'ai_golf_coach_checks_v1';
     const STORAGE_KEY_API_KEY = 'ai_golf_coach_gemini_key_v1';
+    const STORAGE_KEY_DIAG_FEEDBACK = 'ai_golf_coach_diag_feedback_v1';
     const memoryStorage = {};
 
     let rounds = [];
     let checkedDrills = {};
     let geminiApiKey = '';
+    let diagFeedbackLog = [];
+    let lastDiagnosisMeta = null;
     let selectedDuration = 60;
     let analysisMode = 'swing';
     let selectedConcerns = new Set(['スライス']);
-    let selectedPuttingConcerns = new Set(['引っ掛け（左）']);
     let currentVideoFile = null;
     let currentVideoUrl = null;
     let cameraStream = null;
@@ -559,19 +578,37 @@
       const label = document.getElementById('storage-mode-label');
       if (label) label.textContent = storageMode === 'localStorage' ? '保存先: localStorage' : '保存先: 一時メモリ';
     }
+    function syncApiKeyUI() {
+      const keyInput = document.getElementById('gemini-api-key-input');
+      const swingKeyInput = document.getElementById('swing-gemini-api-key-input');
+      const swingStatus = document.getElementById('swing-api-key-status');
+      if (keyInput) keyInput.value = geminiApiKey;
+      if (swingKeyInput) swingKeyInput.value = geminiApiKey;
+      if (swingStatus) {
+        if (geminiApiKey) {
+          swingStatus.textContent = '設定済';
+          swingStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        } else {
+          swingStatus.textContent = '未設定';
+          swingStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        }
+      }
+    }
     function loadData() {
       try { const s = safeReadStorage(STORAGE_KEY_ROUNDS); rounds = s ? JSON.parse(s) : [...SAMPLE_ROUNDS]; } catch (e) { rounds = [...SAMPLE_ROUNDS]; }
       try { const c = safeReadStorage(STORAGE_KEY_CHECKS); checkedDrills = c ? JSON.parse(c) : {}; } catch (e) { checkedDrills = {}; }
+      try { const fb = safeReadStorage(STORAGE_KEY_DIAG_FEEDBACK); diagFeedbackLog = fb ? JSON.parse(fb) : []; } catch (e) { diagFeedbackLog = []; }
       geminiApiKey = (safeReadStorage(STORAGE_KEY_API_KEY) || '').trim();
-      const keyInput = document.getElementById('gemini-api-key-input');
-      if (keyInput && geminiApiKey) keyInput.value = geminiApiKey;
+      syncApiKeyUI();
       updateStorageBadge();
     }
-    function saveApiKey() {
-      const keyInput = document.getElementById('gemini-api-key-input');
-      geminiApiKey = (keyInput.value || '').trim();
+    function saveDiagFeedback() { return safeWriteStorage(STORAGE_KEY_DIAG_FEEDBACK, JSON.stringify(diagFeedbackLog)); }
+    function saveApiKey(inputId = 'gemini-api-key-input') {
+      const keyInput = document.getElementById(inputId);
+      geminiApiKey = (keyInput?.value || '').trim();
       if (geminiApiKey) { safeWriteStorage(STORAGE_KEY_API_KEY, geminiApiKey); showToast('Gemini APIキーを保存しました'); }
       else { safeRemoveStorage(STORAGE_KEY_API_KEY); showToast('APIキーをクリアしました'); }
+      syncApiKeyUI();
     }
     function saveRounds() { return safeWriteStorage(STORAGE_KEY_ROUNDS, JSON.stringify(rounds)); }
     function saveChecks() { return safeWriteStorage(STORAGE_KEY_CHECKS, JSON.stringify(checkedDrills)); }
@@ -669,10 +706,10 @@
           .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('tts'));
       } catch (e) { return []; }
     }
-
-    document.getElementById('save-api-key-btn').addEventListener('click', saveApiKey);
+    document.getElementById('save-api-key-btn').addEventListener('click', () => saveApiKey('gemini-api-key-input'));
+    document.getElementById('swing-save-api-key-btn')?.addEventListener('click', () => saveApiKey('swing-gemini-api-key-input'));
     document.getElementById('test-api-btn').addEventListener('click', async () => {
-      saveApiKey();
+      saveApiKey('gemini-api-key-input');
       const errEl = document.getElementById('scorecard-error');
       const statusEl = document.getElementById('scorecard-status');
       const testBtn = document.getElementById('test-api-btn');
@@ -1242,7 +1279,6 @@
       const yForValue = (val) => topPad + ((maxScore - val) / span) * plotHeight;
       const avgY = yForValue(avgScore);
 
-      // 表示対象期間内でのベストスコア（18H）とハーフベスト（前半/後半）を特定
       let bestScoreVal = Infinity;
       const bestRoundIds = new Set();
       let halfBestVal = Infinity;
@@ -1469,6 +1505,7 @@
       const diagBtnText = document.getElementById('diagnose-btn-text');
       const diagTitle = document.getElementById('diag-title');
       const diagBadge = document.getElementById('diag-badge');
+      const optionsTitle = document.getElementById('diag-options-title');
 
       if (banner) {
         banner.className = isPutting
@@ -1487,13 +1524,14 @@
           : '<i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>スイング動画のアップロード';
       }
       if (badge) badge.classList.toggle('hidden', !isPutting);
+      if (optionsTitle) optionsTitle.textContent = isPutting ? 'パッティング条件の入力' : '悩み・診断条件の入力';
       if (diagBtnText) {
         diagBtnText.textContent = isPutting
-          ? 'パッティングAI分析を実行（プレビュー）'
+          ? 'パッティングAI分析を実行'
           : 'フルスイングAI診断を実行（プレビュー）';
       }
       if (diagTitle) diagTitle.textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
-      if (diagBadge) diagBadge.textContent = isPutting ? 'パッティング対策' : 'フルスイング対策';
+      if (diagBadge) diagBadge.textContent = isPutting ? '動画直接解析' : 'フルスイング対策';
 
       document.getElementById('swing-options').classList.toggle('hidden', isPutting);
       document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
@@ -1526,49 +1564,29 @@
       });
     });
 
-    document.querySelectorAll('.pconcern-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const val = btn.dataset.pconcern;
-        if (!val) return;
-        if (selectedPuttingConcerns.has(val) && selectedPuttingConcerns.size > 1) selectedPuttingConcerns.delete(val);
-        else { selectedPuttingConcerns.clear(); selectedPuttingConcerns.add(val); }
-        syncConcernTagStyles('.pconcern-btn', selectedPuttingConcerns, 'pconcern');
-      });
-    });
-
     function buildDiagnosisReport() {
       const note = (document.getElementById('swing-note')?.value || '').trim();
-      const videoName = currentVideoFile ? currentVideoFile.name : '動画未選択（条件ベース）';
+      const videoName = currentVideoFile ? currentVideoFile.name : '動画未選択';
 
       if (analysisMode === 'putting') {
-        const pConcern = Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）';
         const putterType = document.getElementById('putter-type')?.value || 'マレット型';
         const distance = document.getElementById('putt-distance')?.value || '約2〜3m';
 
-        const causeMap = {
-          '引っ掛け（左）': 'テークバックでフェースが早く閉じるか、インパクトで手首がローテーションし過ぎています。',
-          '押し出し（右）': 'フェースが開いたまま当たるか、上体・右肩が突っ込んでインサイドから入り過ぎています。'
-        };
-        const drillMap = {
-          '引っ掛け（左）': '両脇にタオルを挟み、肩の振り子運動だけで1.5mをストレートにストローク。',
-          '押し出し（右）': 'ボールの少し先にティーペグを2本置き、ゲートを通すイメージで芯を食う。'
-        };
-
         return {
           title: 'AIコーチ診断レポート（パッティング分析）',
-          badge: `パッティング・${pConcern}`,
+          badge: '動画直接解析',
           cards: [
             {
-              heading: '1. 想定される原因',
-              body: `${causeMap[pConcern] || 'ストローク軌道とフェース向きのズレが見られます。'}（${putterType} / ${distance}）`
+              heading: '1. 動きの要点（動画基準）',
+              body: `動画を撮影・選択して解析を実行すると、実際のボール打ち出し方向とフェース向きを直接診断します。（${putterType} / ${distance}）`
             },
             {
-              heading: '2. 最優先の改善ドリル',
-              body: drillMap[pConcern] || '鏡の前でフェースのスクエア戻しを確認する。'
+              heading: '2. 最優先の改善ポイント',
+              body: 'Gemini APIキーを設定すると、動画のインパクト前後フレームから打ち出し方向・フェイスアングル（0.1°刻み）と原因を自動判定します。'
             },
             {
               heading: '3. 診断条件・メモ',
-              body: `対象: ${videoName} / 悩み: ${pConcern}${note ? ` / メモ: ${note}` : ''}`
+              body: `対象: ${videoName}${note ? ` / メモ: ${note}` : ''}`
             }
           ]
         };
@@ -1708,7 +1726,6 @@
             canvas.width = Math.round((canvas.height * vw) / vh);
           }
 
-          // パッティング時はインパクト候補前後（-8%〜+8%）をサンプリングしてフレーム差分が最大の瞬間を特定
           const sampleCandidates = (analysisMode === 'putting' && frameCount === 4)
             ? [-0.08, -0.04, 0, 0.04, 0.08].map(d =>
                 Math.min(Math.max(0.05, duration * (ratios[2] + d)), Math.max(0.05, duration - 0.05))
@@ -1872,26 +1889,39 @@
     async function diagnoseVideoWithGemini(frames, meta) {
       const discovered = await discoverAvailableModels(geminiApiKey);
       const models = discovered.length ? discovered : ['gemini-3-flash-preview', 'gemini-2.5-flash'];
-      const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
-      const concern = analysisMode === 'putting'
-        ? (Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）')
-        : (Array.from(selectedConcerns)[0] || 'スライス');
-      const extraCond = analysisMode === 'putting'
+      const isPutting = analysisMode === 'putting';
+      const modeLabel = isPutting ? 'パッティング分析' : 'フルスイング診断';
+      const concernLine = isPutting
+        ? '事前悩み指定なし（動画の映像証拠のみから打ち出し方向・フェース向き・原因を判定すること）'
+        : `悩み=${Array.from(selectedConcerns)[0] || 'スライス'}`;
+      const extraCond = isPutting
         ? `パター: ${document.getElementById('putter-type')?.value || 'マレット型'}, 距離: ${document.getElementById('putt-distance')?.value || '約2〜3m'}`
         : `クラブ: ${document.getElementById('swing-club')?.value || 'アイアン（7I）'}`;
       const note = (document.getElementById('swing-note')?.value || '').trim();
+      const recentFeedback = diagFeedbackLog
+        .filter(f => f.mode === analysisMode)
+        .slice(-5);
+      const feedbackContext = recentFeedback.length
+        ? [
+            '【過去のユーザー補正履歴（重要：同じ傾向のズレを補正すること）】',
+            ...recentFeedback.map((f, i) =>
+              `補正${i + 1}: AI判定(打出し=${f.aiLaunch || '不明'}, フェース=${f.aiFace || '不明'}) → 実際は(打出し=${f.actualLaunch || '不明'}, フェース=${f.actualFace || '不明'})${f.memo ? ` / メモ:${f.memo}` : ''}`
+            )
+          ].join('\n')
+        : '';
 
       const prompt = [
         `あなたはプロのパッティング／スイング計測エンジニアです。撮影した動画から抽出した${frames.length}枚の連続フレーム（アドレス／テイクバック／インパクト／フォロー、長さ${meta.durationText}、${meta.width}x${meta.height}）を精査し、${modeLabel}を行ってください。`,
-        `条件: 悩み=${concern} / ${extraCond} / メモ=${note || 'なし'}`,
+        `条件: ${concernLine} / ${extraCond} / メモ=${note || 'なし'}`,
+        ...(feedbackContext ? [feedbackContext] : []),
         '【重要計測ルール（0°基準の優先順位）】',
         '1. 最優先：動画内にパッティングマットがあり、直線（センターライン・アライメント線・レール等）が引かれている場合は、その直線を 0.0° 基準軸（referenceAxis: "mat_line"）として採用し、カメラの傾きや画面枠の歪みを補正してください。',
         '2. 次点：マットの直線が確認できない場合のみ、ボールの進行方向（ターゲットライン／想定ストローク線）を 0.0° 基準（referenceAxis: "ball_path"）としてください。',
         '3. インパクト候補フレームが複数ある場合は、フェースとボールの接触が最も鮮明な秒数を impactTimeSec として選んでください。',
-        '4. 打ち出し方向（launchAngle）は、基準線（0.0°）に対するインパクト直後のボール移動ベクトル角度差（左=- / 右=+、0.1°刻み）を推定してください。',
-        '5. フェイスアングル（faceAngle）は、基準線（0.0°）に対するインパクト瞬間のリーディングエッジ／フェース面の傾き角度差（左クローズ=- / 右オープン=+、0.1°刻み）を推定してください。',
+        '4. 打ち出し方向（launchAngle）は、基準線（0.0°）に対するインパクト直後の実際のボール移動ベクトル角度差（左=- / 右=+、0.1°刻み）を推定してください。',
+        '5. フェイスアングル（faceAngle）は、基準線（0.0°）に対するインパクト瞬間の実際のリーディングエッジ／フェース面の傾き角度差（左クローズ=- / 右オープン=+、0.1°刻み）を推定してください。',
         '6. 視認性が低い・ブレが大きい場合は confidence（"高"|"中"|"低"）を正直に下げ、根拠を述べてください。',
-        '必ず次のJSON形式のみで返してください: {"referenceAxis":"mat_line|ball_path","referenceNote":"マット直線基準の有無と補足","impactTimeSec":"X.XX","confidence":"高|中|低","launchAngle":"マット基準に対し 左へ X.X°","faceAngle":"マット基準に対し 右へ X.X°（オープン）","summary":"動画から見えた動きの要点","cause":"想定される原因","drill":"最優先の改善ドリル","check":"次の撮影で確認すべきポイント"}'
+        '必ず次のJSON形式のみで返してください: {"referenceAxis":"mat_line|ball_path","referenceNote":"マット直線基準の有無と補足","impactTimeSec":"X.XX","confidence":"高|中|低","launchAngle":"マット基準に対し 左へ X.X°","faceAngle":"マット基準に対し 右へ X.X°（オープン）","summary":"動画から見えた動きの要点","cause":"動画から推定される原因","drill":"最優先の改善ドリル","check":"次の撮影で確認すべきポイント"}'
       ].join('\n');
 
       const parts = [{ text: prompt }];
@@ -1908,7 +1938,7 @@
         });
       }
 
-      const passCount = analysisMode === 'putting' ? 2 : 1;
+      const passCount = isPutting ? 2 : 1;
       let lastErr = '';
 
       for (const model of models.slice(0, 3)) {
@@ -2020,14 +2050,74 @@
         </div>
       ` : '';
 
-      if (contentEl) contentEl.innerHTML = metricsHtml + thumbsHtml + cardsHtml;
+      lastDiagnosisMeta = {
+        mode: analysisMode,
+        aiLaunch: launchAngleText,
+        aiFace: faceAngleText,
+        date: new Date().toISOString().slice(0, 10)
+      };
+      const fbCount = diagFeedbackLog.filter(f => f.mode === analysisMode).length;
+      const feedbackHtml = `
+        <div class="md:col-span-3 mt-1 p-4 rounded-xl border border-amber-200 bg-amber-50/70 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-graduation-cap text-amber-600"></i>AIの判定が実際と違う場合は修正して学習させる
+            </h4>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">学習済: ${fbCount}件</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-700">実際の打ち出し方向</span>
+              <select id="fb-actual-launch" class="w-full rounded-lg border border-amber-300 px-2.5 py-1.5 bg-white">
+                <option value="左">左に出た</option>
+                <option value="まっすぐ" selected>まっすぐ出た</option>
+                <option value="右">右に出た</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[11px] font-semibold text-slate-700">実際のフェース向き</span>
+              <select id="fb-actual-face" class="w-full rounded-lg border border-amber-300 px-2.5 py-1.5 bg-white">
+                <option value="左（クローズ）">左（クローズ）</option>
+                <option value="スクエア" selected>スクエア</option>
+                <option value="右（オープン）">右（オープン）</option>
+              </select>
+            </label>
+          </div>
+          <input type="text" id="fb-memo" placeholder="ズレのメモ（例：カメラがやや右寄り、マット左にズレて見えた等）" class="w-full rounded-lg border border-amber-300 px-2.5 py-1.5 text-xs bg-white">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="save-diag-feedback-btn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+              この修正をAIに覚えさせる
+            </button>
+            ${fbCount > 0 ? `<button type="button" id="clear-diag-feedback-btn" class="px-3 py-2 rounded-lg bg-white border border-amber-300 text-amber-800 text-xs font-semibold">学習履歴をリセット</button>` : ''}
+          </div>
+        </div>
+      `;
+
+      if (contentEl) contentEl.innerHTML = metricsHtml + thumbsHtml + cardsHtml + feedbackHtml;
+      document.getElementById('save-diag-feedback-btn')?.addEventListener('click', () => {
+        if (!lastDiagnosisMeta) return;
+        diagFeedbackLog.push({
+          ...lastDiagnosisMeta,
+          actualLaunch: document.getElementById('fb-actual-launch')?.value || '',
+          actualFace: document.getElementById('fb-actual-face')?.value || '',
+          memo: (document.getElementById('fb-memo')?.value || '').trim()
+        });
+        saveDiagFeedback();
+        showToast('修正内容を学習履歴に保存しました。次回の動画診断から反映されます');
+        renderVideoDiagnosisReport(data, meta, frames);
+      });
+      document.getElementById('clear-diag-feedback-btn')?.addEventListener('click', () => {
+        diagFeedbackLog = diagFeedbackLog.filter(f => f.mode !== analysisMode);
+        saveDiagFeedback();
+        showToast('このモードの学習履歴をリセットしました');
+        renderVideoDiagnosisReport(data, meta, frames);
+      });
       if (box) {
         box.classList.remove('hidden');
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
-    // 既存のプレビュー上書きリスナーを置き換え、撮影/読込済みの動画フレームを元に診断
     const origDiagBtn = document.getElementById('diagnose-btn');
     if (origDiagBtn) {
       const freshBtn = origDiagBtn.cloneNode(true);
@@ -2040,7 +2130,7 @@
 
         if (!srcUrl) {
           renderDiagnosisResult();
-          showToast('動画未選択のため、条件ベースの診断を表示しました');
+          showToast('動画未選択のため、案内を表示しました');
           return;
         }
 
@@ -2068,16 +2158,27 @@
 
           const base = buildDiagnosisReport();
           const aspectNote = width && height ? `解像度 ${width}x${height} / 長さ ${durationText}` : `長さ ${durationText}`;
-          const concernLabel = analysisMode === 'putting'
-            ? (Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）')
-            : (Array.from(selectedConcerns)[0] || 'スライス');
+
+          if (analysisMode === 'putting') {
+            renderVideoDiagnosisReport({
+              launchAngle: '要AI解析（APIキー未設定）',
+              faceAngle: '要AI解析（APIキー未設定）',
+              confidence: '未計測（APIキー設定が必要）',
+              summary: `動画（${aspectNote}）からアドレス・テイクバック・インパクト・フォローの4コマを抽出しました。`,
+              cause: '事前バイアスを排除するため、Gemini APIキー未設定時は打ち出し方向・左右の傾きを推測で固定しません。',
+              drill: '下の4コマ（特にインパクト前後）でフェース向きとボールの初速ラインを目視確認するか、Gemini APIキーを保存して再診断してください。',
+              check: '「ラウンド記録」タブのGemini APIキー設定にキーを保存すると、動画から直接左右角度を計測できます。'
+            }, meta, frames);
+            showToast('4コマ動画を抽出しました（角度計測にはGemini APIキーが必要です）');
+            return;
+          }
+
+          const concernLabel = Array.from(selectedConcerns)[0] || 'スライス';
           const fallbackAngles = {
             'スライス': { launchAngle: '進行方向に対し 左へ 1.5°', faceAngle: '進行方向に対し 右へ 3.0°（オープン）' },
             'フック': { launchAngle: '進行方向に対し 右へ 3.0°', faceAngle: '進行方向に対し 左へ 3.0°（クローズ）' },
             'ダフリ': { launchAngle: '進行方向に対し 右へ 1.2°', faceAngle: '進行方向に対し 右へ 1.8°（ややオープン）' },
-            'トップ': { launchAngle: '進行方向に対し 右へ 1.5°', faceAngle: '進行方向に対し 右へ 2.0°（ややオープン）' },
-            '引っ掛け（左）': { launchAngle: '進行方向に対し 左へ 2.8°', faceAngle: '進行方向に対し 左へ 2.2°（クローズ）' },
-            '押し出し（右）': { launchAngle: '進行方向に対し 右へ 2.8°', faceAngle: '進行方向に対し 右へ 2.2°（オープン）' }
+            'トップ': { launchAngle: '進行方向に対し 右へ 1.5°', faceAngle: '進行方向に対し 右へ 2.0°（ややオープン）' }
           };
           const angleEst = fallbackAngles[concernLabel] || { launchAngle: '進行方向に対し 0.0°（要確認）', faceAngle: '進行方向に対し 0.0°（要確認）' };
 
@@ -2336,14 +2437,60 @@
     document.getElementById('native-camera-input')?.addEventListener('change', (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
+      loadSelectedVideoFile(f);
+    });
+
+    function loadSelectedVideoFile(f) {
+      if (!f) return;
+      if (f.type && !f.type.startsWith('video/')) {
+        showToast('動画ファイル（MP4 / MOV / WebMなど）を選択してください', true);
+        return;
+      }
       currentVideoFile = f;
       if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
       currentVideoUrl = URL.createObjectURL(f);
-      document.getElementById('swing-video').src = currentVideoUrl;
-      document.getElementById('video-filename').textContent = f.name;
-      document.getElementById('video-preview-container').classList.remove('hidden');
+      const previewVideo = document.getElementById('swing-video');
+      if (previewVideo) {
+        previewVideo.srcObject = null;
+        previewVideo.src = currentVideoUrl;
+        previewVideo.playbackRate = 1;
+      }
+      const nameEl = document.getElementById('video-filename');
+      if (nameEl) nameEl.textContent = f.name || 'selected-video';
+      document.getElementById('video-preview-container')?.classList.remove('hidden');
       document.getElementById('putting-guide-overlay')?.classList.toggle('hidden', analysisMode !== 'putting');
       showToast('動画を読み込みました');
+    }
+
+    const videoDropzone = document.getElementById('dropzone');
+    const videoInput = document.getElementById('video-input');
+
+    videoDropzone?.addEventListener('click', (e) => {
+      if (e.target === videoInput) return;
+      videoInput?.click();
+    });
+
+    videoInput?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      loadSelectedVideoFile(f);
+      videoInput.value = '';
+    });
+
+    videoDropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      videoDropzone.classList.add('border-golf-600', 'bg-golf-50/70');
+    });
+
+    videoDropzone?.addEventListener('dragleave', () => {
+      videoDropzone.classList.remove('border-golf-600', 'bg-golf-50/70');
+    });
+
+    videoDropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      videoDropzone.classList.remove('border-golf-600', 'bg-golf-50/70');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) loadSelectedVideoFile(f);
     });
 
     document.querySelectorAll('.speed-btn').forEach(btn => {
