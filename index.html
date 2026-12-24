@@ -1475,6 +1475,134 @@
       updateAnalysisModeUI();
     }));
     updateAnalysisModeUI();
+
+    function syncConcernTagStyles(selector, selectedSet, attrName) {
+      document.querySelectorAll(selector).forEach(btn => {
+        const val = btn.dataset[attrName];
+        const active = selectedSet.has(val);
+        btn.className = active
+          ? `${btn.classList[0]} px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white`
+          : `${btn.classList[0]} px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600`;
+      });
+    }
+
+    document.querySelectorAll('.concern-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.concern;
+        if (!val) return;
+        if (selectedConcerns.has(val) && selectedConcerns.size > 1) selectedConcerns.delete(val);
+        else { selectedConcerns.clear(); selectedConcerns.add(val); }
+        syncConcernTagStyles('.concern-btn', selectedConcerns, 'concern');
+      });
+    });
+
+    document.querySelectorAll('.pconcern-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.pconcern;
+        if (!val) return;
+        if (selectedPuttingConcerns.has(val) && selectedPuttingConcerns.size > 1) selectedPuttingConcerns.delete(val);
+        else { selectedPuttingConcerns.clear(); selectedPuttingConcerns.add(val); }
+        syncConcernTagStyles('.pconcern-btn', selectedPuttingConcerns, 'pconcern');
+      });
+    });
+
+    function buildDiagnosisReport() {
+      const note = (document.getElementById('swing-note')?.value || '').trim();
+      const videoName = currentVideoFile ? currentVideoFile.name : '動画未選択（条件ベース）';
+
+      if (analysisMode === 'putting') {
+        const pConcern = Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）';
+        const putterType = document.getElementById('putter-type')?.value || 'マレット型';
+        const distance = document.getElementById('putt-distance')?.value || '約2〜3m';
+
+        const causeMap = {
+          '引っ掛け（左）': 'テークバックでフェースが早く閉じるか、インパクトで手首がローテーションし過ぎています。',
+          '押し出し（右）': 'フェースが開いたまま当たるか、上体・右肩が突っ込んでインサイドから入り過ぎています。'
+        };
+        const drillMap = {
+          '引っ掛け（左）': '両脇にタオルを挟み、肩の振り子運動だけで1.5mをストレートにストローク。',
+          '押し出し（右）': 'ボールの少し先にティーペグを2本置き、ゲートを通すイメージで芯を食う。'
+        };
+
+        return {
+          title: 'AIコーチ診断レポート（パッティング分析）',
+          badge: `パッティング・${pConcern}`,
+          cards: [
+            {
+              heading: '1. 想定される原因',
+              body: `${causeMap[pConcern] || 'ストローク軌道とフェース向きのズレが見られます。'}（${putterType} / ${distance}）`
+            },
+            {
+              heading: '2. 最優先の改善ドリル',
+              body: drillMap[pConcern] || '鏡の前でフェースのスクエア戻しを確認する。'
+            },
+            {
+              heading: '3. 診断条件・メモ',
+              body: `対象: ${videoName} / 悩み: ${pConcern}${note ? ` / メモ: ${note}` : ''}`
+            }
+          ]
+        };
+      }
+
+      const concern = Array.from(selectedConcerns)[0] || 'スライス';
+      const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
+      const causeMap = {
+        'スライス': 'アウトサイドイン軌道またはフェースが開いたままのインパクトが疑われます。',
+        'フック': 'インサイドからの煽り打ちや、グリップ・手首の返しが強過ぎる可能性があります。',
+        'ダフリ': 'ボールより手前で最下点を迎えており、軸ブレや体重移動の遅れが影響しています。',
+        'トップ': '打点が上がり、ヘッドアップや起き上がりでボールの赤道付近を捉えています。'
+      };
+      const drillMap = {
+        'スライス': 'ボールの右後方15cmにヘッドカバーを置き、インから下ろすハーフスイング。',
+        'フック': '右肘を軽く体側に残し、フォローで左腕を畳み過ぎない胸回転スイング。',
+        'ダフリ': 'ボールの10cm先にガムテープを貼り、テープを擦る意識で左足加重を維持。',
+        'トップ': '目線をボールの少し下（赤道〜下半分）に固定し、フィニッシュまで我慢。'
+      };
+
+      return {
+        title: 'AIコーチ診断レポート（フルスイング診断）',
+        badge: `${club}・${concern}`,
+        cards: [
+          {
+            heading: '1. 想定される原因',
+            body: `${causeMap[concern] || 'スイングプレーンとフェース管理の連動を確認しましょう。'}（${club}）`
+          },
+          {
+            heading: '2. 最優先の改善ドリル',
+            body: drillMap[concern] || '腰〜腰のハーフスイングでミート率を安定させる。'
+          },
+          {
+            heading: '3. 診断条件・メモ',
+            body: `対象: ${videoName} / 悩み: ${concern}${note ? ` / メモ: ${note}` : ''}`
+          }
+        ]
+      };
+    }
+
+    function renderDiagnosisResult() {
+      updateAnalysisModeUI();
+      const report = buildDiagnosisReport();
+      const box = document.getElementById('diagnosis-result');
+      const titleEl = document.getElementById('diag-title');
+      const badgeEl = document.getElementById('diag-badge');
+      const contentEl = document.getElementById('diagnosis-content');
+
+      if (titleEl) titleEl.textContent = report.title;
+      if (badgeEl) badgeEl.textContent = report.badge;
+      if (contentEl) {
+        contentEl.innerHTML = report.cards.map(c => `
+          <div class="p-4 bg-golf-50/80 border border-golf-100 rounded-xl space-y-1.5">
+            <h4 class="text-xs font-bold text-golf-900">${c.heading}</h4>
+            <p class="text-xs text-slate-700 leading-relaxed">${c.body}</p>
+          </div>
+        `).join('');
+      }
+      if (box) {
+        box.classList.remove('hidden');
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
     document.getElementById('dropzone').addEventListener('click', () => document.getElementById('video-input').click());
     document.getElementById('video-input').addEventListener('change', e => {
       const f = e.target.files?.[0]; if (!f) return;
@@ -1483,6 +1611,16 @@
       currentVideoUrl = URL.createObjectURL(f);
       document.getElementById('swing-video').src = currentVideoUrl;
       document.getElementById('video-preview-container').classList.remove('hidden');
+    });
+    document.getElementById('diagnose-btn').addEventListener('click', () => {
+      renderDiagnosisResult();
+      showToast(analysisMode === 'putting' ? 'パッティングAI分析を表示しました' : 'フルスイングAI診断を表示しました');
+    });
+    document.getElementById('copy-swing-prompt-btn')?.addEventListener('click', () => {
+      const report = buildDiagnosisReport();
+      const promptText = `${report.title}（${report.badge}）\n` + report.cards.map(c => `- ${c.heading}: ${c.body}`).join('\n');
+      navigator.clipboard?.writeText(promptText);
+      showToast('診断プロンプトをコピーしました');
     });
     document.getElementById('diagnose-btn').addEventListener('click', () => {
       updateAnalysisModeUI();
