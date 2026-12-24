@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AI Golf Coach">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
-  <link rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
   <title>My AI Golf Coach - 自分専用AIゴルフコーチ</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -2522,6 +2522,63 @@
     });
 
     window.addEventListener('beforeunload', stopCameraStream);
+
+    // iOS Safariでも確実に反映されるよう180x180のPNGアイコンを動的生成して設定
+    (function setupPngAppIcon() {
+      try {
+        const size = 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // 背景（濃いグリーン）
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, 0, size, size);
+
+        // フラッグポール
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(90, 34);
+        ctx.lineTo(90, 68);
+        ctx.stroke();
+
+        // フラッグ
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.moveTo(92, 36);
+        ctx.lineTo(126, 48);
+        ctx.lineTo(92, 60);
+        ctx.closePath();
+        ctx.fill();
+
+        // ゴルフボール
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(90, 106, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ディンプル模様
+        ctx.fillStyle = '#cbd5e1';
+        [[78, 92], [95, 88], [108, 100], [82, 114]].forEach(([x, y]) => {
+          ctx.beginPath();
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const appleLink = document.getElementById('dynamic-apple-icon');
+        if (appleLink) appleLink.setAttribute('href', pngDataUrl);
+        const faviconLink = document.getElementById('dynamic-favicon');
+        if (faviconLink) {
+          faviconLink.setAttribute('type', 'image/png');
+          faviconLink.setAttribute('href', pngDataUrl);
+        }
+      } catch (e) {}
+    })();
 
     loadData(); renderRounds(); renderPracticeMenu();
   </script>
