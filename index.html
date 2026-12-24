@@ -491,6 +491,14 @@
     let selectedPuttingConcerns = new Set(['引っ掛け（左）']);
     let currentVideoFile = null;
     let currentVideoUrl = null;
+    let cameraStream = null;
+    let cameraFacingMode = 'environment';
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let countdownTimer = null;
+    let recCountdownTimer = null;
+    let recStopTimeout = null;
+    let isRecordingAuto = false;
     let storageMode = 'localStorage';
     let selectedCompanionYear = 'all';
     let selectedChartYear = 'all';
@@ -1482,6 +1490,274 @@
       const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
       document.getElementById('diagnosis-content').innerHTML = `<div class="p-3 bg-golf-50 rounded-xl text-xs">【${modeLabel}】プレビュー診断を表示しました。</div>`;
     });
+
+    // カメラ自動撮影（getUserMedia + MediaRecorder）の制御
+    function pickSupportedMimeType() {
+      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+      const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    function clearCameraTimers() {
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      if (recCountdownTimer) { clearInterval(recCountdownTimer); recCountdownTimer = null; }
+      if (recStopTimeout) { clearTimeout(recStopTimeout); recStopTimeout = null; }
+    }
+
+    function resetCameraRecordingUI() {
+      clearCameraTimers();
+      isRecordingAuto = false;
+      document.getElementById('camera-status-overlay')?.classList.add('hidden');
+      document.getElementById('camera-rec-badge')?.classList.add('hidden');
+      document.getElementById('start-auto-rec-btn')?.classList.remove('hidden');
+      document.getElementById('stop-auto-rec-btn')?.classList.add('hidden');
+    }
+
+    function stopCameraStream() {
+      resetCameraRecordingUI();
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+      mediaRecorder = null;
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      const liveVideo = document.getElementById('camera-live-video');
+      if (liveVideo) liveVideo.srcObject = null;
+    }
+
+    async function openCameraPanel() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('このブラウザはカメラ撮影に対応していません。「標準カメラで撮る」をお使いください。', true);
+        return;
+      }
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showToast('カメラ利用にはHTTPS接続が必要です（GitHub Pages等で開いてください）。', true);
+        return;
+      }
+
+      stopCameraStream();
+      const panel = document.getElementById('camera-panel');
+      const liveVideo = document.getElementById('camera-live-video');
+      panel.classList.remove('hidden');
+      document.getElementById('camera-guide-overlay')?.classList.toggle('hidden', analysisMode !== 'putting');
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: cameraFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: true
+        });
+      } catch (err) {
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: cameraFacingMode },
+            audio: false
+          });
+        } catch (err2) {
+          showToast(`カメラを起動できませんでした: ${err2.message || err2.name}`, true);
+          panel.classList.add('hidden');
+          return;
+        }
+      }
+
+      liveVideo.srcObject = cameraStream;
+      try { await liveVideo.play(); } catch (e) {}
+      showToast('カメラを起動しました');
+    }
+
+    function applyRecordedVideoBlob(blob) {
+      const isMp4 = (blob.type || '').includes('mp4');
+      const ext = isMp4 ? 'mp4' : 'webm';
+      const filename = `golf-${analysisMode}-${Date.now()}.${ext}`;
+      const file = new File([blob], filename, { type: blob.type || (isMp4 ? 'video/mp4' : 'video/webm') });
+
+      currentVideoFile = file;
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(file);
+
+      const previewVideo = document.getElementById('swing-video');
+      previewVideo.srcObject = null;
+      previewVideo.src = currentVideoUrl;
+      previewVideo.playbackRate = 1;
+      document.getElementById('video-filename').textContent = filename;
+      document.getElementById('video-preview-container').classList.remove('hidden');
+      document.getElementById('putting-guide-overlay')?.classList.toggle('hidden', analysisMode !== 'putting');
+      showToast('録画が完了しました。プレビューで確認できます。');
+    }
+
+    function beginMediaRecording(durationSec) {
+      if (!cameraStream) { showToast('カメラが起動していません', true); return; }
+      if (typeof MediaRecorder === 'undefined') {
+        showToast('この端末はブラウザ内録画に対応していません。「標準カメラで撮る」をお使いください。', true);
+        resetCameraRecordingUI();
+        return;
+      }
+
+      recordedChunks = [];
+      const mimeType = pickSupportedMimeType();
+      try {
+        mediaRecorder = mimeType
+          ? new MediaRecorder(cameraStream, { mimeType })
+          : new MediaRecorder(cameraStream);
+      } catch (e) {
+        try { mediaRecorder = new MediaRecorder(cameraStream); }
+        catch (e2) {
+          showToast('録画を開始できませんでした', true);
+          resetCameraRecordingUI();
+          return;
+        }
+      }
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        const type = mediaRecorder?.mimeType || mimeType || 'video/webm';
+        const blob = new Blob(recordedChunks, { type });
+        resetCameraRecordingUI();
+        if (blob.size > 0) {
+          applyRecordedVideoBlob(blob);
+        } else {
+          showToast('映像データが取得できませんでした', true);
+        }
+      };
+
+      isRecordingAuto = true;
+      mediaRecorder.start(250);
+
+      const badge = document.getElementById('camera-rec-badge');
+      const timerEl = document.getElementById('camera-rec-timer');
+      const startBtn = document.getElementById('start-auto-rec-btn');
+      const stopBtn = document.getElementById('stop-auto-rec-btn');
+      badge?.classList.remove('hidden');
+      startBtn?.classList.add('hidden');
+      stopBtn?.classList.remove('hidden');
+
+      let remaining = durationSec;
+      if (timerEl) timerEl.textContent = `REC ${String(remaining).padStart(2, '0')}s`;
+
+      recCountdownTimer = setInterval(() => {
+        remaining -= 1;
+        if (timerEl) timerEl.textContent = `REC ${Math.max(0, remaining).toString().padStart(2, '0')}s`;
+        if (remaining <= 0) {
+          clearInterval(recCountdownTimer);
+          recCountdownTimer = null;
+        }
+      }, 1000);
+
+      recStopTimeout = setTimeout(() => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+      }, durationSec * 1000);
+    }
+
+    function startAutoRecordingFlow() {
+      if (!cameraStream) { showToast('先にカメラを起動してください', true); return; }
+      if (isRecordingAuto || countdownTimer) return;
+
+      const countdownSec = Math.max(0, parseInt(document.getElementById('rec-countdown')?.value || '3', 10) || 0);
+      const durationSec = Math.max(1, parseInt(document.getElementById('rec-duration')?.value || '5', 10) || 5);
+
+      if (countdownSec === 0) {
+        beginMediaRecording(durationSec);
+        return;
+      }
+
+      const overlay = document.getElementById('camera-status-overlay');
+      const numEl = document.getElementById('camera-countdown-num');
+      const labelEl = document.getElementById('camera-status-label');
+      const startBtn = document.getElementById('start-auto-rec-btn');
+      const stopBtn = document.getElementById('stop-auto-rec-btn');
+
+      overlay?.classList.remove('hidden');
+      if (labelEl) labelEl.textContent = 'まもなく録画開始...';
+      startBtn?.classList.add('hidden');
+      stopBtn?.classList.remove('hidden');
+
+      let left = countdownSec;
+      if (numEl) numEl.textContent = String(left);
+
+      countdownTimer = setInterval(() => {
+        left -= 1;
+        if (left > 0) {
+          if (numEl) numEl.textContent = String(left);
+        } else {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          overlay?.classList.add('hidden');
+          beginMediaRecording(durationSec);
+        }
+      }, 1000);
+    }
+
+    document.getElementById('open-camera-btn')?.addEventListener('click', openCameraPanel);
+    document.getElementById('close-camera-btn')?.addEventListener('click', () => {
+      stopCameraStream();
+      document.getElementById('camera-panel')?.classList.add('hidden');
+    });
+    document.getElementById('switch-camera-btn')?.addEventListener('click', () => {
+      cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+      openCameraPanel();
+    });
+    document.getElementById('start-auto-rec-btn')?.addEventListener('click', startAutoRecordingFlow);
+    document.getElementById('stop-auto-rec-btn')?.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      } else {
+        resetCameraRecordingUI();
+      }
+    });
+
+    document.getElementById('native-camera-input')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      currentVideoFile = f;
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(f);
+      document.getElementById('swing-video').src = currentVideoUrl;
+      document.getElementById('video-filename').textContent = f.name;
+      document.getElementById('video-preview-container').classList.remove('hidden');
+      document.getElementById('putting-guide-overlay')?.classList.toggle('hidden', analysisMode !== 'putting');
+      showToast('動画を読み込みました');
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const speed = parseFloat(btn.dataset.speed) || 1;
+        const video = document.getElementById('swing-video');
+        if (video) video.playbackRate = speed;
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-golf-700 bg-golf-700 text-white'
+            : 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700';
+        });
+      });
+    });
+
+    document.getElementById('toggle-guide-btn')?.addEventListener('click', () => {
+      document.getElementById('putting-guide-overlay')?.classList.toggle('hidden');
+    });
+
+    document.getElementById('clear-video-btn')?.addEventListener('click', () => {
+      currentVideoFile = null;
+      if (currentVideoUrl) { URL.revokeObjectURL(currentVideoUrl); currentVideoUrl = null; }
+      const video = document.getElementById('swing-video');
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+      document.getElementById('video-input').value = '';
+      document.getElementById('video-filename').textContent = '';
+      document.getElementById('video-preview-container').classList.add('hidden');
+    });
+
+    window.addEventListener('beforeunload', stopCameraStream);
 
     loadData(); renderRounds(); renderPracticeMenu();
   </script>
