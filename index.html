@@ -367,12 +367,14 @@
                 <input type="number" id="round-putts" min="10" max="80" placeholder="合計パット (例: 36)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
               </div>
               <div class="grid grid-cols-2 gap-3">
-                <input type="number" id="round-score" min="50" max="200" placeholder="スコア (例: 98)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <input type="number" id="round-putts" min="10" max="80" placeholder="パット (例: 36)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <input type="number" id="round-three-putts" min="0" max="18" value="0" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <input type="number" id="round-ob" min="0" max="30" value="0" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <label class="space-y-1">
+                  <span class="block text-[11px] font-semibold text-slate-600">3パット数</span>
+                  <input type="number" id="round-three-putts" min="0" max="18" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </label>
+                <label class="space-y-1">
+                  <span class="block text-[11px] font-semibold text-slate-600">OB・ペナルティ</span>
+                  <input type="number" id="round-ob" min="0" max="30" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </label>
               </div>
               <select id="round-miss" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                 <option value="スライス">スライス</option><option value="フック">フック</option><option value="ダフリ">ダフリ</option>
