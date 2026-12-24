@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AI Golf Coach">
   <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%2314532d'/%3E%3Ccircle cx='90' cy='102' r='44' fill='%23ffffff'/%3E%3Ccircle cx='78' cy='88' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='84' r='4' fill='%23cbd5e1'/%3E%3Ccircle cx='106' cy='96' r='4' fill='%23cbd5e1'/%3E%3Cpath d='M90 36 L90 66' stroke='%234ade80' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M92 38 L124 49 L92 60 Z' fill='%2322c55e'/%3E%3C/svg%3E">
   <title>My AI Golf Coach - 自分専用AIゴルフコーチ</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -39,13 +40,11 @@
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
-  <!-- トースト通知 -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-golf-950 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium">
     <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
     <span id="toast-message">保存しました</span>
   </div>
 
-  <!-- ヘッダー＆ナビ -->
   <header class="bg-golf-900 text-white shadow-md sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
       <div class="flex items-center gap-3">
@@ -57,7 +56,7 @@
           <p class="text-[11px] text-golf-200/90">自分専用スイング＆パッティング診断</p>
         </div>
       </div>
-      <div class="hidden sm:flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full text-golf-100">
+      <div id="storage-status-badge" class="hidden sm:flex items-center gap-2 text-xs bg-white/10 px-3 py-1.5 rounded-full text-golf-100">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         <span>ブラウザ自動保存中</span>
       </div>
@@ -65,18 +64,28 @@
 
     <nav class="bg-golf-950/60 border-t border-white/10">
       <div class="max-w-5xl mx-auto px-2 sm:px-6 flex">
-        <button type="button" data-tab="swing" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-emerald-400 text-white">
+        <button data-tab="swing" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-emerald-400 text-white">
           <i class="fa-solid fa-video"></i><span>動画診断</span>
         </button>
-        <button type="button" data-tab="round" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
+        <button data-tab="round" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
           <i class="fa-solid fa-flag"></i><span>ラウンド記録</span>
         </button>
-        <button type="button" data-tab="practice" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
+        <button data-tab="practice" class="tab-btn flex-1 py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors border-transparent text-golf-200/80 hover:text-white">
           <i class="fa-solid fa-list-check"></i><span>練習メニュー</span>
         </button>
       </div>
     </nav>
   </header>
+
+  <div id="storage-warning-banner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+        <span>現在の画面では永続保存が制限される場合があります。JSONバックアップをご活用ください。</span>
+      </div>
+      <button type="button" id="jump-backup-btn" class="font-bold underline hover:text-amber-700">バックアップへ</button>
+    </div>
+  </div>
 
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
 
@@ -92,8 +101,8 @@
       </div>
 
       <div class="flex items-center justify-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-golf-900 text-white text-xs font-bold shadow-sm">
-          <i class="fa-solid fa-golf-ball-tee text-emerald-300"></i>
+        <div id="mode-indicator-banner" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-golf-900 text-white text-xs font-bold shadow-sm">
+          <i id="mode-indicator-icon" class="fa-solid fa-person-running text-emerald-300"></i>
           <span>現在のモード：</span>
           <span id="mode-indicator-text" class="text-emerald-200">フルスイング診断</span>
         </div>
@@ -115,14 +124,69 @@
                 <i class="fa-solid fa-film text-xl"></i>
               </div>
               <p class="text-sm font-semibold text-slate-700">クリックまたはドラッグ＆ドロップで動画を選択</p>
-              <p class="text-xs text-slate-500 mt-1">MP4 / MOV / WebM（端末内でのみプレビュー再生されます）</p>
+              <p class="text-xs text-slate-500 mt-1" id="dropzone-hint">MP4 / MOV / WebM（端末内でのみプレビュー再生されます）</p>
             </div>
 
-            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-              <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-mobile-screen-button"></i><span>標準カメラで撮る</span>
-                <input type="file" id="native-camera-input" accept="video/*" capture="environment" class="hidden">
-              </label>
+            <div class="mt-3 pt-3 border-t border-slate-100 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="open-camera-btn" class="px-3.5 py-2 rounded-xl bg-golf-800 hover:bg-golf-900 text-white text-xs font-bold flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-camera"></i><span>カメラで自動撮影する</span>
+                  </button>
+                  <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-mobile-screen-button"></i><span>標準カメラで撮る</span>
+                    <input type="file" id="native-camera-input" accept="video/*" capture="environment" class="hidden">
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                  <label class="flex items-center gap-1">
+                    <span>タイマー:</span>
+                    <select id="rec-countdown" class="rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold">
+                      <option value="0">すぐ</option>
+                      <option value="3" selected>3秒</option>
+                      <option value="5">5秒</option>
+                      <option value="10">10秒</option>
+                    </select>
+                  </label>
+                  <label class="flex items-center gap-1">
+                    <span>録画:</span>
+                    <select id="rec-duration" class="rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold">
+                      <option value="3">3秒</option>
+                      <option value="5" selected>5秒</option>
+                      <option value="8">8秒</option>
+                      <option value="12">12秒</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div id="camera-panel" class="hidden space-y-2.5 bg-slate-900 rounded-xl p-3">
+                <div class="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
+                  <video id="camera-live-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                  <div id="camera-guide-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-full h-[2px] bg-emerald-400/80"></div>
+                    <div class="absolute h-full w-[2px] bg-white/40 border-l border-dashed border-white/70"></div>
+                  </div>
+                  <div id="camera-status-overlay" class="hidden pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white">
+                    <span id="camera-countdown-num" class="text-6xl font-bold">3</span>
+                    <span id="camera-status-label" class="text-xs font-bold mt-2 bg-black/60 px-3 py-1 rounded-full">まもなく録画開始...</span>
+                  </div>
+                  <div id="camera-rec-badge" class="hidden absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-rose-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
+                    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                    <span id="camera-rec-timer">REC 05s</span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="start-auto-rec-btn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">撮影スタート</button>
+                    <button type="button" id="stop-auto-rec-btn" class="hidden px-4 py-2 rounded-lg bg-slate-700 text-white text-xs font-bold">停止</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="switch-camera-btn" class="px-2.5 py-1.5 rounded-lg bg-white/15 text-white text-xs font-semibold">カメラ切替</button>
+                    <button type="button" id="close-camera-btn" class="px-2.5 py-1.5 rounded-lg bg-white/15 text-white text-xs font-semibold">閉じる</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div id="video-preview-container" class="hidden mt-4 space-y-3">
@@ -145,33 +209,36 @@
                   <button type="button" id="clear-video-btn" class="text-xs text-rose-600 font-medium px-2 py-1">クリア</button>
                 </div>
               </div>
-
               <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-[11px] font-bold text-golf-900">4コマ抽出タイミング微調整</span>
                   <select id="frame-preset-select" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] bg-white font-semibold text-slate-700">
                     <option value="auto" selected>自動（モード別デフォルト）</option>
-                    <option value="swing-slow">スイング（ゆったり）</option>
-                    <option value="swing-fast">スイング（テンポ早め）</option>
+                    <option value="swing-slow">スイング（ゆったり・前置き長め）</option>
+                    <option value="swing-fast">スイング（テンポ早め・インパクト重視）</option>
                     <option value="putting">パッティング（ストローク基準）</option>
                   </select>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                  <label class="space-y-0.5"><span class="text-slate-600 font-semibold">アドレス (%)</span><input type="number" id="frame-ratio-0" min="0" max="95" value="8" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white"></label>
-                  <label class="space-y-0.5"><span class="text-slate-600 font-semibold">テイクバック (%)</span><input type="number" id="frame-ratio-1" min="1" max="96" value="32" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white"></label>
-                  <label class="space-y-0.5"><span class="text-slate-600 font-semibold">インパクト (%)</span><input type="number" id="frame-ratio-2" min="2" max="98" value="56" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white"></label>
-                  <label class="space-y-0.5"><span class="text-slate-600 font-semibold">フォロー (%)</span><input type="number" id="frame-ratio-3" min="5" max="99" value="82" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white"></label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">アドレス (%)</span>
+                    <input type="number" id="frame-ratio-0" min="0" max="95" value="8" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">テイクバック (%)</span>
+                    <input type="number" id="frame-ratio-1" min="1" max="96" value="32" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">インパクト (%)</span>
+                    <input type="number" id="frame-ratio-2" min="2" max="98" value="56" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">フォロー (%)</span>
+                    <input type="number" id="frame-ratio-3" min="5" max="99" value="82" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
                 </div>
               </div>
             </div>
-          </div>
-
-          <div id="extracted-frames-panel" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-golf-900 flex items-center gap-2"><i class="fa-solid fa-images text-golf-700"></i>抽出されたキーフレーム</h3>
-              <span id="extracted-frames-info" class="text-[11px] text-slate-500"></span>
-            </div>
-            <div id="extracted-frames-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
           </div>
         </div>
 
@@ -195,7 +262,7 @@
             </div>
             <div id="putting-options" class="hidden space-y-3">
               <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-                <i class="fa-solid fa-video mr-1"></i>動画内のボール軌道とフェース向きを直接診断します（数値加算なし・読取キャリブレーション参照）。
+                <i class="fa-solid fa-video mr-1"></i>パッティング分析は動画内のボール軌道とフェース向きを直接診断します（事前バイアスなし）。
               </p>
               <div class="grid grid-cols-2 gap-2">
                 <select id="putter-type" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
@@ -209,19 +276,21 @@
               </div>
             </div>
             <textarea id="swing-note" rows="2" placeholder="補足メモ（任意）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
-            <button type="button" id="diagnose-btn" class="w-full py-3 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-sm transition-colors">
-              <span id="diagnose-btn-text">フルスイングAI診断を実行</span>
+            <button type="button" id="diagnose-btn" class="w-full py-3 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-sm">
+              <span id="diagnose-btn-text">フルスイングAI診断を実行（プレビュー）</span>
             </button>
             <div id="ai-video-status" class="hidden text-xs text-golf-800 bg-golf-50 border border-golf-200 rounded-xl px-3 py-2 flex items-center gap-2">
               <i class="fa-solid fa-circle-notch fa-spin"></i><span id="ai-video-status-text">動画を解析中...</span>
             </div>
-            <button type="button" id="copy-swing-prompt-btn" class="w-full py-2.5 px-4 rounded-xl bg-golf-50 text-golf-800 border border-golf-200 font-semibold text-xs hover:bg-golf-100">
-              Google AI Studio用の診断プロンプトをコピー
+            <button type="button" id="copy-swing-prompt-btn" class="w-full py-2.5 px-4 rounded-xl bg-golf-50 text-golf-800 border border-golf-200 font-semibold text-xs">
+              <span id="copy-prompt-btn-text">Google AI Studio用の診断プロンプトをコピー</span>
             </button>
 
             <details class="pt-2 border-t border-slate-100 text-xs text-slate-700">
               <summary class="cursor-pointer hover:text-golf-900 flex items-center justify-between gap-1.5 font-semibold">
-                <span class="flex items-center gap-1.5"><i class="fa-solid fa-key text-golf-700 text-[10px]"></i>Gemini APIキー設定</span>
+                <span class="flex items-center gap-1.5">
+                  <i class="fa-solid fa-key text-golf-700 text-[10px]"></i>Gemini APIキー設定（動画AI解析用）
+                </span>
                 <span id="swing-api-key-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">未設定</span>
               </summary>
               <div class="mt-2 space-y-2 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
@@ -229,539 +298,1395 @@
                   <input type="password" id="swing-gemini-api-key-input" placeholder="AIza..." class="flex-1 min-w-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800">
                   <button type="button" id="swing-save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-golf-800 hover:bg-golf-900 text-white font-bold text-xs shrink-0">保存</button>
                 </div>
+                <p class="text-[10px] text-slate-500">「ラウンド記録」タブのAPIキー設定と自動で同期されます。</p>
               </div>
             </details>
           </div>
         </div>
       </div>
 
-      <!-- 診断結果 -->
       <div id="diagnosis-result" class="hidden bg-white rounded-2xl shadow-sm border border-golf-200 overflow-hidden fade-in">
-        <div class="bg-golf-800 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="bg-golf-800 text-white px-5 py-3.5 flex items-center justify-between">
           <span class="font-bold text-sm" id="diag-title">AIコーチ診断レポート</span>
           <span id="diag-badge" class="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full">対策</span>
         </div>
-        <div class="p-5 space-y-4">
-          <!-- パッティング時のみ表示：インパクト時のフェイスアングル＆転がり確認の打ち出し方向 -->
-          <div id="putting-metrics-cards" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start justify-between gap-3">
-              <div class="space-y-1 min-w-0">
-                <p class="text-[11px] font-bold text-emerald-900 flex items-center gap-1.5">
-                  <i class="fa-solid fa-bullseye text-emerald-700"></i>インパクト時のフェイスアングル
-                </p>
-                <p id="putting-face-angle-value" class="text-2xl font-bold text-slate-900 tracking-tight">--</p>
-                <p id="putting-face-angle-sub" class="text-[11px] text-emerald-800/90">基準線（0.0°）に対する向き</p>
-              </div>
-              <span id="putting-face-angle-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white text-emerald-900 border border-emerald-200 shrink-0">未計測</span>
-            </div>
-            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-4 flex items-start justify-between gap-3">
-              <div class="space-y-1 min-w-0">
-                <p class="text-[11px] font-bold text-sky-900 flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrow-trend-up text-sky-700"></i>打ち出し方向（転がり確認）
-                </p>
-                <p id="putting-launch-dir-value" class="text-2xl font-bold text-slate-900 tracking-tight">--</p>
-                <p id="putting-launch-dir-sub" class="text-[11px] text-sky-800/90">転がり確認コマでのボール軌道</p>
-              </div>
-              <span id="putting-launch-dir-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white text-sky-900 border border-sky-200 shrink-0">未計測</span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="diagnosis-content"></div>
-
-          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-slate-500 font-semibold mr-1">読取キャリブレーション:</span>
-              <button type="button" data-feedback="left" class="feedback-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">実際は左（見本化）</button>
-              <button type="button" data-feedback="square" class="feedback-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">スクエア（見本化）</button>
-              <button type="button" data-feedback="right" class="feedback-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">実際は右（見本化）</button>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" id="undo-feedback-btn" class="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold">直近1件取消</button>
-              <button type="button" id="reset-feedback-btn" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold">初期化</button>
-            </div>
-          </div>
-          <p id="calibration-status-note" class="text-[11px] text-slate-500">読取キャリブレーション: 未登録（数値加算は行わず、動画の抽出条件・見本事例を参照）</p>
-        </div>
+        <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4" id="diagnosis-content"></div>
       </div>
     </section>
 
     <!-- TAB 2: ラウンド記録 -->
     <section id="tab-round" class="tab-content hidden fade-in space-y-6">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均スコア</p><p class="text-2xl sm:text-3xl font-bold text-golf-900" id="stat-avg-score">--</p></div>
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均パット数</p><p class="text-2xl sm:text-3xl font-bold text-golf-800" id="stat-avg-putt">--</p></div>
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均OB</p><p class="text-2xl sm:text-3xl font-bold text-amber-600" id="stat-avg-ob">--</p></div>
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">最多ミス</p><p class="text-lg sm:text-xl font-bold text-rose-600 truncate" id="stat-top-miss">--</p></div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均OB・ペナルティ</p><p class="text-2xl sm:text-3xl font-bold text-amber-600" id="stat-avg-ob">--</p></div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">最多のミス傾向</p><p class="text-lg sm:text-xl font-bold text-rose-600 truncate" id="stat-top-miss">--</p></div>
+        <div class="bg-golf-50 rounded-2xl p-4 shadow-sm border border-golf-200/80">
+          <p class="text-xs font-semibold text-golf-800 mb-1">ベストスコア</p>
+          <p class="text-2xl sm:text-3xl font-bold text-golf-900 leading-tight" id="stat-best-score">--</p>
+          <p class="text-[11px] font-medium text-golf-700/90 mt-0.5 truncate" id="stat-best-score-sub"></p>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-4 shadow-sm border border-emerald-200/80">
+          <p class="text-xs font-semibold text-emerald-800 mb-1">ハーフベスト</p>
+          <p class="text-2xl sm:text-3xl font-bold text-emerald-900 leading-tight" id="stat-half-best">--</p>
+          <p class="text-[11px] font-medium text-emerald-700/90 mt-0.5 truncate" id="stat-half-best-sub"></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h3 class="text-sm font-bold text-golf-900">スコア推移グラフ</h3>
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>平均</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>スコア</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-lime-500"></span>パット</span>
+            </div>
+          </div>
+          <select id="chart-year-select" class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold bg-white text-slate-800">
+            <option value="all">全期間</option>
+          </select>
+        </div>
+        <div id="score-chart-container" class="w-full overflow-x-auto bg-slate-50 rounded-xl border border-slate-200/70"></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 space-y-5">
-          <div class="bg-gradient-to-br from-golf-900 to-golf-800 rounded-2xl shadow-sm p-5 text-white space-y-3">
-            <div class="flex items-start justify-between gap-2">
+          <div class="bg-gradient-to-br from-golf-900 to-golf-800 rounded-2xl shadow-sm p-5 text-white">
+            <div class="flex items-start justify-between gap-2 mb-3">
               <div>
-                <h2 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-camera-retro text-emerald-300"></i>スコアカード画像OCR</h2>
-                <p class="text-[11px] text-golf-100/90 mt-0.5">軽量化後にGeminiへ送信します。</p>
+                <h2 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-camera-retro text-emerald-300"></i>GDOスコアカード画像から自動入力</h2>
+                <p class="text-[11px] text-golf-100/90 mt-1">送信前に自動で軽量化（リサイズ・JPEG圧縮）してAPIへ送ります。</p>
               </div>
               <span class="text-[10px] font-bold bg-emerald-400/20 text-emerald-200 px-2 py-0.5 rounded-full">AI OCR</span>
             </div>
+
             <div id="scorecard-dropzone" class="border-2 border-dashed border-white/30 hover:border-emerald-300 bg-white/10 rounded-xl p-4 text-center cursor-pointer">
               <input type="file" id="scorecard-input" accept="image/*" class="hidden">
-              <p class="text-xs font-semibold">クリックまたはタップで画像を選択</p>
+              <div id="scorecard-upload-prompt" class="space-y-1.5">
+                <i class="fa-solid fa-image text-2xl text-emerald-200"></i>
+                <p class="text-xs font-semibold">クリックまたはタップで画像を選択</p>
+              </div>
+              <div id="scorecard-loading" class="hidden py-2 space-y-2">
+                <i class="fa-solid fa-circle-notch fa-spin text-2xl text-emerald-300"></i>
+                <p class="text-xs font-semibold text-emerald-100">AIがスコアカードを読み取り中...</p>
+              </div>
             </div>
-            <p id="scorecard-status" class="text-[11px] text-emerald-200 hidden"></p>
-            <p id="scorecard-error" class="hidden text-[11px] text-rose-200 bg-rose-950/60 border border-rose-400/30 rounded-lg px-3 py-2 break-all"></p>
-            <div class="flex gap-2">
-              <input type="password" id="gemini-api-key-input" placeholder="AIza..." class="flex-1 min-w-0 rounded-lg bg-white/10 border border-white/20 px-2.5 py-1.5 text-xs text-white">
-              <button type="button" id="save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-golf-950 font-bold text-xs shrink-0">保存</button>
+
+            <div id="scorecard-preview-area" class="hidden mt-3 flex items-center gap-3 bg-white/10 rounded-xl p-2.5">
+              <img id="scorecard-thumb" src="" alt="スコアカード" class="w-12 h-12 rounded-lg object-cover shrink-0 bg-golf-950">
+              <div class="flex-1 min-w-0">
+                <p id="scorecard-filename" class="text-xs font-semibold truncate"></p>
+                <p id="scorecard-status" class="text-[11px] text-emerald-200 mt-0.5"></p>
+              </div>
+              <button type="button" id="clear-scorecard-btn" class="text-white/70 hover:text-white p-1.5"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <button type="button" id="test-api-btn" class="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-200 text-[11px] font-semibold">API接続テストを実行</button>
-            <p class="text-[10px] text-golf-100/80">※ プレビュー表示対応（APIキーは <code class="text-emerald-200">AIza...</code> 形式推奨）</p>
+            <p id="scorecard-error" class="hidden mt-2.5 text-[11px] text-rose-200 bg-rose-950/60 border border-rose-400/30 rounded-lg px-3 py-2 break-all"></p>
+
+            <details open class="mt-3 text-xs text-golf-100/90">
+              <summary class="cursor-pointer hover:text-white flex items-center gap-1.5 font-medium">
+                <i class="fa-solid fa-key text-emerald-300 text-[10px]"></i>Gemini APIキー設定
+              </summary>
+              <div class="mt-2 space-y-2 bg-golf-950/40 rounded-xl p-3 border border-white/10">
+                <div class="flex gap-2">
+                  <input type="password" id="gemini-api-key-input" placeholder="AIza..." class="flex-1 min-w-0 rounded-lg bg-white/10 border border-white/20 px-2.5 py-1.5 text-xs text-white">
+                  <button type="button" id="save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-golf-950 font-bold text-xs shrink-0">保存</button>
+                </div>
+                <button type="button" id="test-api-btn" class="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-200 text-[11px] font-semibold">
+                  API接続テストを実行
+                </button>
+              </div>
+            </details>
           </div>
 
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
-            <h2 class="font-bold text-golf-900 mb-3">ラウンド結果を記録</h2>
+            <h2 class="font-bold text-golf-900 mb-4">ラウンド結果を記録</h2>
             <form id="round-form" class="space-y-3">
               <div class="grid grid-cols-2 gap-3">
                 <input type="date" id="round-date" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <input type="text" id="round-course" placeholder="コース名" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <input type="text" id="round-course" placeholder="コース名（全体・代表）" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                <div class="space-y-2">
+                  <p class="text-[11px] font-bold text-golf-800">前半（OUT / 1〜9H）</p>
+                  <input type="text" id="round-front-course" placeholder="前半コース名（例: OUT / 東コース）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="round-front-score" min="20" max="110" placeholder="前半スコア" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                    <input type="number" id="round-front-putts" min="5" max="45" placeholder="前半パット" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <p class="text-[11px] font-bold text-golf-800">後半（IN / 10〜18H）</p>
+                  <input type="text" id="round-back-course" placeholder="後半コース名（例: IN / 西コース）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="round-back-score" min="20" max="110" placeholder="後半スコア" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                    <input type="number" id="round-back-putts" min="5" max="45" placeholder="後半パット" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  </div>
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-3">
-                <input type="number" id="round-score" min="50" max="200" placeholder="合計スコア" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <input type="number" id="round-putts" min="10" max="80" placeholder="合計パット" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <input type="number" id="round-score" min="50" max="200" placeholder="合計スコア (例: 98)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <input type="number" id="round-putts" min="10" max="80" placeholder="合計パット (例: 36)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
               </div>
               <div class="grid grid-cols-2 gap-3">
-                <input type="number" id="round-ob" min="0" max="30" value="0" placeholder="OB数" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <select id="round-miss" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                  <option value="">未選択</option>
-                  <option value="スライス">スライス</option><option value="フック">フック</option><option value="ダフリ">ダフリ</option><option value="トップ">トップ</option><option value="パター">パター</option>
-                </select>
+                <label class="space-y-1">
+                  <span class="block text-[11px] font-semibold text-slate-600">3パット数</span>
+                  <input type="number" id="round-three-putts" min="0" max="18" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </label>
+                <label class="space-y-1">
+                  <span class="block text-[11px] font-semibold text-slate-600">OB・ペナルティ</span>
+                  <input type="number" id="round-ob" min="0" max="30" value="0" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </label>
               </div>
-              <textarea id="round-memo" rows="2" placeholder="メモ" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+              <select id="round-miss" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="" selected>未選択（空欄）</option>
+                <option value="スライス">スライス</option><option value="フック">フック</option><option value="ダフリ">ダフリ</option>
+                <option value="トップ">トップ</option><option value="アプローチのザックリ">アプローチのザックリ</option>
+                <option value="バンカー">バンカー</option><option value="パター">パター</option>
+              </select>
+              <textarea id="round-companions" rows="2" placeholder="同伴者・スコア（例: 田中 92, 佐藤 101）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+              <textarea id="round-memo" rows="2" placeholder="メモ・振り返り" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-golf-800 text-white font-bold text-sm">記録を保存する</button>
             </form>
           </div>
         </div>
 
-        <div class="lg:col-span-7 space-y-3">
-          <h3 class="text-sm font-bold text-slate-800">保存されたラウンド履歴（<span id="round-count">0</span>件）</h3>
-          <div id="round-list" class="space-y-3"></div>
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h3 class="text-sm font-bold text-golf-900 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-trophy text-amber-500"></i>コース別ベストスコア
+            </h3>
+            <div id="course-best-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-bold text-golf-900 flex items-center gap-2">
+                <i class="fa-solid fa-users text-golf-700"></i>同伴者別ラウンド集計（年別）
+              </h3>
+              <div class="flex items-center gap-2">
+                <select id="companion-year-select" class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold bg-white text-slate-800">
+                  <option value="all">全期間</option>
+                </select>
+              </div>
+            </div>
+            <div id="companion-stats-list" class="space-y-2"></div>
+          </div>
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-slate-800">保存されたラウンド履歴（<span id="round-count">0</span>件）</h3>
+            <div id="round-list" class="space-y-3"></div>
+          </div>
+          <div id="backup-section" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-golf-900">JSONバックアップ</h3>
+              <span id="storage-mode-label" class="text-[11px] text-slate-500">確認中</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="export-json-btn" class="px-3.5 py-2 rounded-xl bg-golf-50 text-golf-800 border border-golf-200 text-xs font-bold">JSONを書き出し</button>
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                JSONを読み込み<input type="file" id="import-json-input" accept="application/json,.json" class="hidden">
+              </label>
+              <button type="button" id="restore-samples-btn" class="px-3.5 py-2 rounded-xl bg-white text-slate-600 border border-slate-300 text-xs font-semibold">サンプルに戻す</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- TAB 3: 練習メニュー -->
     <section id="tab-practice" class="tab-content hidden fade-in space-y-6">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 class="font-bold text-golf-900">次回練習メニュー</h2>
+          <h2 class="font-bold text-golf-900">次回練習メニュー（自動生成）</h2>
           <p id="practice-analysis-summary" class="text-xs text-slate-500 mt-1"></p>
         </div>
-        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
           <button type="button" data-duration="30" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">30分</button>
           <button type="button" data-duration="60" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-golf-800 shadow-sm">60分</button>
           <button type="button" data-duration="90" class="duration-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">90分</button>
         </div>
       </div>
-      <div id="practice-menu-list" class="space-y-3"></div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span class="text-slate-600">今日の練習進捗</span>
+          <span id="practice-progress-text" class="text-golf-800">0 / 0 完了</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="practice-progress-bar" class="h-full bg-golf-600 rounded-full" style="width: 0%"></div>
+        </div>
+        <div id="practice-menu-list" class="space-y-3 pt-2"></div>
+        <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+          <button type="button" id="copy-round-prompt-btn" class="flex-1 py-3 px-4 rounded-xl bg-golf-800 text-white font-bold text-xs sm:text-sm">直近データをまとめたAIチャット相談用プロンプトをコピー</button>
+          <button type="button" id="reset-checks-btn" class="py-3 px-4 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm">チェックをリセット</button>
+        </div>
+      </div>
     </section>
   </main>
 
   <script>
     const STORAGE_KEY_ROUNDS = 'ai_golf_coach_rounds_v1';
+    const STORAGE_KEY_CHECKS = 'ai_golf_coach_checks_v1';
     const STORAGE_KEY_API_KEY = 'ai_golf_coach_gemini_key_v1';
-    const STORAGE_KEY_CALIBRATION = 'ai_golf_coach_calibration_v1';
+    const STORAGE_KEY_DIAG_FEEDBACK = 'ai_golf_coach_diag_feedback_v1';
     const memoryStorage = {};
 
     let rounds = [];
+    let checkedDrills = {};
     let geminiApiKey = '';
-    let calibrationLog = [];
+    let diagFeedbackLog = [];
+    let lastDiagnosisMeta = null;
+    let selectedDuration = 60;
     let analysisMode = 'swing';
     let selectedConcerns = new Set(['スライス']);
-    let selectedDuration = 60;
     let currentVideoFile = null;
     let currentVideoUrl = null;
-    let extractedFrames = [];
+    let cameraStream = null;
+    let cameraFacingMode = 'environment';
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let countdownTimer = null;
+    let recCountdownTimer = null;
+    let recStopTimeout = null;
+    let isRecordingAuto = false;
+    let storageMode = 'localStorage';
+    let selectedCompanionYear = 'all';
+    let selectedChartYear = 'all';
+    let showAllCompanions = false;
 
     const SAMPLE_ROUNDS = [
-      { id: 'r1', date: '2026-10-12', course: 'グリーンヒルズCC', score: 102, putts: 38, ob: 3, miss: 'スライス', memo: 'OB3回' },
-      { id: 'r2', date: '2026-11-24', course: 'サニーバレーCC', score: 94, putts: 34, ob: 1, miss: 'パター', memo: 'ベスト更新' }
+      { id: 'sample-2025-1', date: '2025-07-19', course: 'ノースカントリーGC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 51, backScore: 53, frontPutts: 18, backPutts: 20, score: 104, putts: 38, threePutts: 3, ob: 4, miss: 'スライス', memo: '2025年夏ラウンド。' },
+      { id: 'sample-2025-2', date: '2025-09-21', course: 'マウンテンビューCC', frontCourse: '東コース', backCourse: '西コース', frontScore: 47, backScore: 51, frontPutts: 17, backPutts: 18, score: 98, putts: 35, threePutts: 2, ob: 2, miss: 'ダフリ', memo: '2025年ベスト更新。' },
+      { id: 'sample-2025-3', date: '2025-11-08', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 49, backScore: 46, frontPutts: 17, backPutts: 16, score: 95, putts: 33, threePutts: 1, ob: 1, miss: 'フック', memo: '後半46でハーフベスト。' },
+      { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 52, backScore: '50', frontPutts: 19, backPutts: 19, score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
+      { id: 'sample-2', date: '2026-11-03', course: 'レイクサイドGC', frontCourse: '東コース', backCourse: '西コース', frontScore: 48, backScore: 49, frontPutts: 17, backPutts: 18, score: 97, putts: 35, threePutts: 2, ob: 2, miss: 'スライス', memo: 'アイアン安定。' },
+      { id: 'sample-3', date: '2026-11-24', course: 'サニーバレーCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 46, backScore: 48, frontPutts: 16, backPutts: 18, score: 94, putts: 34, threePutts: 1, ob: 1, miss: 'アプローチのザックリ', memo: 'ベスト更新。' }
     ];
 
-    function escapeHtml(v) {
-      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    function safeReadStorage(key) {
+      try { const v = window.localStorage.getItem(key); if (v !== null) return v; } catch (e) { storageMode = 'memory'; }
+      return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
     }
-    function readStore(k) {
-      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
-      return memoryStorage[k] ?? null;
+    function safeWriteStorage(key, value) {
+      let ok = false;
+      try { window.localStorage.setItem(key, value); ok = true; } catch (e) { ok = false; }
+      memoryStorage[key] = value;
+      storageMode = ok ? 'localStorage' : 'fallback';
+      updateStorageBadge();
+      return ok;
     }
-    function writeStore(k, v) {
-      try { localStorage.setItem(k, v); } catch (e) {}
-      memoryStorage[k] = v;
+    function safeRemoveStorage(key) { try { window.localStorage.removeItem(key); } catch (e) {} delete memoryStorage[key]; }
+    function updateStorageBadge() {
+      const label = document.getElementById('storage-mode-label');
+      if (label) label.textContent = storageMode === 'localStorage' ? '保存先: localStorage' : '保存先: 一時メモリ';
     }
-    function showToast(msg, isErr = false) {
+    function syncApiKeyUI() {
+      const keyInput = document.getElementById('gemini-api-key-input');
+      const swingKeyInput = document.getElementById('swing-gemini-api-key-input');
+      const swingStatus = document.getElementById('swing-api-key-status');
+      if (keyInput) keyInput.value = geminiApiKey;
+      if (swingKeyInput) swingKeyInput.value = geminiApiKey;
+      if (swingStatus) {
+        if (geminiApiKey) {
+          swingStatus.textContent = '設定済';
+          swingStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        } else {
+          swingStatus.textContent = '未設定';
+          swingStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        }
+      }
+    }
+    function loadData() {
+      try { const s = safeReadStorage(STORAGE_KEY_ROUNDS); rounds = s ? JSON.parse(s) : [...SAMPLE_ROUNDS]; } catch (e) { rounds = [...SAMPLE_ROUNDS]; }
+      try { const c = safeReadStorage(STORAGE_KEY_CHECKS); checkedDrills = c ? JSON.parse(c) : {}; } catch (e) { checkedDrills = {}; }
+      try { const fb = safeReadStorage(STORAGE_KEY_DIAG_FEEDBACK); diagFeedbackLog = fb ? JSON.parse(fb) : []; } catch (e) { diagFeedbackLog = []; }
+      geminiApiKey = (safeReadStorage(STORAGE_KEY_API_KEY) || '').trim();
+      syncApiKeyUI();
+      updateStorageBadge();
+    }
+    function saveDiagFeedback() { return safeWriteStorage(STORAGE_KEY_DIAG_FEEDBACK, JSON.stringify(diagFeedbackLog)); }
+    function computeClampedFeedbackBias(mode = analysisMode, limitDeg = 1.0) {
+      const recent = diagFeedbackLog.filter(item => item.mode === mode).slice(-5);
+      if (!recent.length) return { count: 0, launchOffsetDeg: 0, faceOffsetDeg: 0 };
+      const sum = recent.reduce((acc, item) => {
+        acc.launch += Number(item.launchOffsetDeg) || 0;
+        acc.face += Number(item.faceOffsetDeg) || 0;
+        return acc;
+      }, { launch: 0, face: 0 });
+      const clamp = (v) => Math.max(-limitDeg, Math.min(limitDeg, Number(v.toFixed(1))));
+      return {
+        count: recent.length,
+        launchOffsetDeg: clamp(sum.launch / recent.length),
+        faceOffsetDeg: clamp(sum.face / recent.length)
+      };
+    }
+    function saveApiKey(inputId = 'gemini-api-key-input') {
+      const keyInput = document.getElementById(inputId);
+      const raw = (keyInput?.value ?? '').trim();
+      const fallbackInput = document.getElementById(inputId === 'gemini-api-key-input' ? 'swing-gemini-api-key-input' : 'gemini-api-key-input');
+      geminiApiKey = raw || (fallbackInput?.value ?? '').trim();
+      if (geminiApiKey) {
+        safeWriteStorage(STORAGE_KEY_API_KEY, geminiApiKey);
+        showToast('Gemini APIキーを保存しました');
+      } else {
+        safeRemoveStorage(STORAGE_KEY_API_KEY);
+        showToast('APIキーをクリアしました');
+      }
+      syncApiKeyUI();
+    }
+    function getEffectiveApiKey() {
+      if (geminiApiKey) return geminiApiKey;
+      const stored = (safeReadStorage(STORAGE_KEY_API_KEY) || '').trim();
+      if (stored) {
+        geminiApiKey = stored;
+        syncApiKeyUI();
+        return geminiApiKey;
+      }
+      const swingVal = (document.getElementById('swing-gemini-api-key-input')?.value || '').trim();
+      const roundVal = (document.getElementById('gemini-api-key-input')?.value || '').trim();
+      const found = swingVal || roundVal;
+      if (found) {
+        geminiApiKey = found;
+        safeWriteStorage(STORAGE_KEY_API_KEY, found);
+        syncApiKeyUI();
+      }
+      return geminiApiKey;
+    }
+    function saveRounds() { return safeWriteStorage(STORAGE_KEY_ROUNDS, JSON.stringify(rounds)); }
+    function saveChecks() { return safeWriteStorage(STORAGE_KEY_CHECKS, JSON.stringify(checkedDrills)); }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
       const t = document.getElementById('toast');
       document.getElementById('toast-message').textContent = msg;
-      document.getElementById('toast-icon').className = isErr ? 'fa-solid fa-circle-exclamation text-rose-400' : 'fa-solid fa-circle-check text-emerald-400';
+      document.getElementById('toast-icon').className = isError ? 'fa-solid fa-circle-exclamation text-rose-400' : 'fa-solid fa-circle-check text-emerald-400';
       t.classList.remove('hidden'); t.classList.add('flex');
-      clearTimeout(showToast._tm);
-      showToast._tm = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 3200);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 3500);
     }
 
-    function syncApiKeyUI(val) {
-      geminiApiKey = (val ?? '').trim();
-      writeStore(STORAGE_KEY_API_KEY, geminiApiKey);
-      document.getElementById('gemini-api-key-input').value = geminiApiKey;
-      document.getElementById('swing-gemini-api-key-input').value = geminiApiKey;
-      const st = document.getElementById('swing-api-key-status');
-      st.textContent = geminiApiKey ? '設定済' : '未設定';
-      st.className = geminiApiKey
-        ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
-        : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
-    }
-
-    function loadInitial() {
-      try { rounds = JSON.parse(readStore(STORAGE_KEY_ROUNDS) || 'null') || [...SAMPLE_ROUNDS]; } catch (e) { rounds = [...SAMPLE_ROUNDS]; }
-      try { calibrationLog = JSON.parse(readStore(STORAGE_KEY_CALIBRATION) || '[]'); } catch (e) { calibrationLog = []; }
-      syncApiKeyUI(readStore(STORAGE_KEY_API_KEY) || '');
-    }
-
-    // タブ切替
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
-      const target = btn.dataset.tab;
+    function switchTab(target) {
       document.querySelectorAll('.tab-btn').forEach(b => {
-        const on = b === btn;
-        b.classList.toggle('border-emerald-400', on); b.classList.toggle('text-white', on);
-        b.classList.toggle('border-transparent', !on); b.classList.toggle('text-golf-200/80', !on);
+        const active = b.dataset.tab === target;
+        b.classList.toggle('border-emerald-400', active); b.classList.toggle('text-white', active);
+        b.classList.toggle('border-transparent', !active); b.classList.toggle('text-golf-200/80', !active);
       });
       document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
       document.getElementById(`tab-${target}`).classList.remove('hidden');
       if (target === 'round') renderRounds();
-      if (target === 'practice') renderPractice();
-    }));
-
-    // モード切替
-    function applyFramePreset(preset = 'auto') {
-      const map = { 'swing-slow': [6,30,58,85], 'swing-fast': [10,35,54,78], 'putting': [12,34,50,72], auto: analysisMode === 'putting' ? [12,34,50,72] : [8,32,56,82] };
-      const vals = map[preset] || map.auto;
-      vals.forEach((v, i) => { const el = document.getElementById(`frame-ratio-${i}`); if (el) el.value = v; });
+      if (target === 'practice') renderPracticeMenu();
     }
-    function updateModeUI() {
-      const isPutting = analysisMode === 'putting';
-      document.querySelectorAll('.analysis-mode-btn').forEach(b => {
-        const on = b.dataset.mode === analysisMode;
-        b.className = on
-          ? 'analysis-mode-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 bg-golf-800 text-white shadow-sm ring-2 ring-golf-300'
-          : 'analysis-mode-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100';
-      });
-      document.getElementById('mode-indicator-text').textContent = isPutting ? 'パッティング分析' : 'フルスイング診断';
-      document.getElementById('video-panel-title').innerHTML = isPutting ? '<i class="fa-solid fa-circle-dot text-emerald-600"></i>パッティング動画のアップロード' : '<i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>スイング動画のアップロード';
-      document.getElementById('putting-camera-badge').classList.toggle('hidden', !isPutting);
-      document.getElementById('swing-options').classList.toggle('hidden', isPutting);
-      document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
-      document.getElementById('diagnose-btn-text').textContent = isPutting ? 'パッティングAI分析を実行' : 'フルスイングAI診断を実行';
-      document.getElementById('diag-title').textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
-      if (!isPutting) document.getElementById('putting-metrics-cards').classList.add('hidden');
-      updateCalibrationNote();
+    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.getElementById('jump-backup-btn').addEventListener('click', () => { switchTab('round'); document.getElementById('backup-section').scrollIntoView({ behavior: 'smooth' }); });
+
+    function buildStudioPrompt() {
+      const note = (document.getElementById('swing-note')?.value || '').trim();
+      const videoName = currentVideoFile ? currentVideoFile.name : '未選択';
+      if (analysisMode === 'putting') {
+        const putter = document.getElementById('putter-type')?.value || 'マレット型';
+        const dist = document.getElementById('putt-distance')?.value || '約2〜3m';
+        return [
+          'パッティング動画（俯瞰・マット直線基準）を診断してください。',
+          `条件: パター=${putter}, 距離=${dist}, 動画=${videoName}, メモ=${note || 'なし'}`,
+          '出力項目:',
+          '1. 基準線（マット直線有無・0.0°基準）',
+          '2. インパクト瞬間のフェイスアングル（左-/右+、0.1°刻み）',
+          '3. 打出し後30〜50cm地点の打ち出し方向（左-/右+、0.1°刻み）',
+          '4. 原因と最優先ドリル'
+        ].join('\n');
+      }
+      const concern = Array.from(selectedConcerns)[0] || 'スライス';
+      const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
+      return [
+        'ゴルフスイング動画を診断してください。',
+        `条件: クラブ=${club}, 悩み=${concern}, 動画=${videoName}, メモ=${note || 'なし'}`,
+        '出力項目: 1. 動きの要点 2. 原因 3. 最優先ドリル 4. 次回確認ポイント'
+      ].join('\n');
     }
-    document.querySelectorAll('.analysis-mode-btn').forEach(b => b.addEventListener('click', () => {
-      analysisMode = b.dataset.mode;
-      updateModeUI();
-      applyFramePreset('auto');
-    }));
-    document.getElementById('frame-preset-select')?.addEventListener('change', e => applyFramePreset(e.target.value));
 
-    document.querySelectorAll('.concern-btn').forEach(btn => btn.addEventListener('click', () => {
-      selectedConcerns.clear(); selectedConcerns.add(btn.dataset.concern);
-      document.querySelectorAll('.concern-btn').forEach(b => {
-        const on = b === btn;
-        b.className = on ? 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white' : 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600';
-      });
-    }));
-
-    // 動画処理＆解放
-    function releaseVideo() {
-      const v = document.getElementById('swing-video');
-      try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
-      if (currentVideoUrl) { try { URL.revokeObjectURL(currentVideoUrl); } catch (e) {} currentVideoUrl = null; }
-    }
-    window.addEventListener('pagehide', releaseVideo);
-
-    function handleVideo(file) {
-      if (!file || !file.type.startsWith('video/')) { showToast('動画ファイルを選択してください', true); return; }
-      releaseVideo();
-      currentVideoFile = file;
-      currentVideoUrl = URL.createObjectURL(file);
-      const v = document.getElementById('swing-video');
-      v.src = currentVideoUrl; v.playbackRate = 1;
-      document.getElementById('video-filename').textContent = file.name;
-      document.getElementById('video-preview-container').classList.remove('hidden');
-      extractedFrames = [];
-      document.getElementById('extracted-frames-panel').classList.add('hidden');
-    }
-    document.getElementById('dropzone').addEventListener('click', () => document.getElementById('video-input').click());
-    document.getElementById('video-input').addEventListener('change', e => { if (e.target.files?.[0]) handleVideo(e.target.files[0]); });
-    document.getElementById('native-camera-input').addEventListener('change', e => { if (e.target.files?.[0]) handleVideo(e.target.files[0]); });
-    document.getElementById('clear-video-btn').addEventListener('click', () => { releaseVideo(); currentVideoFile = null; document.getElementById('video-preview-container').classList.add('hidden'); });
-    document.querySelectorAll('.speed-btn').forEach(btn => btn.addEventListener('click', () => {
-      document.getElementById('swing-video').playbackRate = Number(btn.dataset.speed) || 1;
-      document.querySelectorAll('.speed-btn').forEach(b => b.className = b === btn ? 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-golf-700 bg-golf-700 text-white' : 'speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700');
-    }));
-    document.getElementById('toggle-guide-btn').addEventListener('click', () => document.getElementById('putting-guide-overlay').classList.toggle('hidden'));
-
-    async function extractFrames(file) {
-      const url = URL.createObjectURL(file);
-      const vid = document.createElement('video');
-      vid.muted = true; vid.playsInline = true; vid.src = url;
-      const seek = (t) => new Promise(res => {
-        const tm = setTimeout(res, 1600);
-        vid.addEventListener('seeked', () => { clearTimeout(tm); res(); }, { once: true });
-        vid.currentTime = t;
-      });
+    document.getElementById('copy-swing-prompt-btn')?.addEventListener('click', async () => {
+      const promptText = buildStudioPrompt();
       try {
-        await new Promise(res => { vid.onloadedmetadata = res; setTimeout(res, 2000); });
-        const dur = (Number.isFinite(vid.duration) && vid.duration > 0) ? vid.duration : 4;
-        const ratios = [0,1,2,3].map(i => Number(document.getElementById(`frame-ratio-${i}`)?.value) || 10);
-        const labels = analysisMode === 'putting' ? ['構え','テイクバック','インパクト','打出し後','転がり確認'] : ['アドレス','テイクバック','インパクト','フォロー'];
-        if (analysisMode === 'putting') ratios.push(Math.min(96, ratios[3] + 14));
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        const out = [];
-        for (let i = 0; i < ratios.length; i++) {
-          const t = Math.max(0.05, Math.min(dur - 0.05, (dur * ratios[i]) / 100));
-          await seek(t);
-          const sc = Math.min(1, 720 / Math.max(vid.videoWidth || 640, vid.videoHeight || 360));
-          canvas.width = Math.max(1, Math.round((vid.videoWidth || 640) * sc));
-          canvas.height = Math.max(1, Math.round((vid.videoHeight || 360) * sc));
-          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-          const du = canvas.toDataURL('image/jpeg', 0.78);
-          out.push({ label: labels[i] || `コマ${i+1}`, timeSec: Number(t.toFixed(2)), base64: du.split(',')[1] || '', dataUrl: du });
-        }
-        return out;
-      } finally {
-        try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {}
-        try { URL.revokeObjectURL(url); } catch (e) {}
+        await navigator.clipboard?.writeText(promptText);
+        showToast('Google AI Studio用の診断プロンプトをコピーしました');
+      } catch (e) {
+        showToast('クリップボードへのコピーに失敗しました', true);
+      }
+    });
+
+    function compressImageToBase64(file, maxSide = 1280, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              if (width > height) { height = Math.round((height * maxSide) / width); width = maxSide; }
+              else { width = Math.round((width * maxSide) / height); height = maxSide; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = dataUrl.split(',')[1] || '';
+            resolve({ base64, dataUrl, mimeType: 'image/jpeg' });
+          };
+          img.onerror = () => reject(new Error('画像のデコードに失敗しました'));
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error('画像ファイルの読み込みに失敗しました'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatFetchError(err) {
+      if (!err) return '不明な通信エラー';
+      if (err.name === 'AbortError') return '通信タイムアウト（サーバー応答なし）';
+      const msg = err.message || String(err);
+      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
+        return `ネットワークブロックまたはCORS/DNS失敗 (${msg})。VPN・広告ブロッカー・iPhoneの「プライベートリレー/制限モード」をご確認ください。`;
+      }
+      return msg;
+    }
+
+    async function fetchGeminiWithTimeout(url, payload, timeoutMs = 18000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
       }
     }
 
-    // Gemini API 接続テスト＆診断
-    async function discoverModels(key) {
-      for (const ver of ['v1beta', 'v1']) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/${ver}/models?key=${encodeURIComponent(key)}`);
-          if (!res.ok) continue;
-          const j = await res.json();
-          const list = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
-          if (list.length) return { ver, list };
-        } catch (e) {}
-      }
-      return { ver: 'v1beta', list: [] };
+    async function discoverAvailableModels(apiKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.models || [])
+          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map(m => m.name.replace(/^models\//, ''))
+          .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('tts'));
+      } catch (e) { return []; }
     }
-    function parseApiError(txt, status) {
-      try { const j = JSON.parse(txt); if (j?.error?.message) return `HTTP ${status}: ${j.error.message}`; } catch (e) {}
-      return `HTTP ${status}: ${(txt || '').slice(0, 160)}`;
-    }
-
-    document.getElementById('save-api-key-btn').addEventListener('click', () => { syncApiKeyUI(document.getElementById('gemini-api-key-input').value); showToast('APIキーを保存しました'); });
-    document.getElementById('swing-save-api-key-btn').addEventListener('click', () => { syncApiKeyUI(document.getElementById('swing-gemini-api-key-input').value); showToast('APIキーを保存しました'); });
-
+    document.getElementById('save-api-key-btn').addEventListener('click', () => saveApiKey('gemini-api-key-input'));
+    document.getElementById('swing-save-api-key-btn')?.addEventListener('click', () => saveApiKey('swing-gemini-api-key-input'));
     document.getElementById('test-api-btn').addEventListener('click', async () => {
-      syncApiKeyUI(document.getElementById('gemini-api-key-input').value);
+      saveApiKey('gemini-api-key-input');
       const errEl = document.getElementById('scorecard-error');
-      const stEl = document.getElementById('scorecard-status');
+      const statusEl = document.getElementById('scorecard-status');
+      const testBtn = document.getElementById('test-api-btn');
       errEl.classList.add('hidden');
       if (!geminiApiKey) { showToast('APIキーを入力してください', true); return; }
-      const looksLikeKey = /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiApiKey);
-      const btn = document.getElementById('test-api-btn');
-      btn.disabled = true; btn.textContent = '接続テスト中...';
+
+      testBtn.disabled = true;
+      testBtn.textContent = 'モデル確認・接続テスト中...';
       try {
-        const { ver, list } = await discoverModels(geminiApiKey);
-        const candidates = [...list.filter(m => m.includes('flash')), 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'].filter((v,i,a)=>a.indexOf(v)===i);
-        let okModel = '', lastErr = '';
-        for (const m of candidates.slice(0, 4)) {
-          const res = await fetch(`https://generativelanguage.googleapis.com/${ver}/models/${m}:generateContent?key=${encodeURIComponent(geminiApiKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] })
-          });
-          if (!res.ok) { lastErr = `${m} -> ${parseApiError(await res.text().catch(()=>''), res.status)}`; if (res.status === 404) continue; break; }
-          okModel = m; break;
+        const discovered = await discoverAvailableModels(geminiApiKey);
+        const preferred = ['gemini-3-flash-preview', 'gemini-2.5-flash-preview', 'gemini-2.0-flash'];
+        const candidates = [
+          ...discovered.filter(m => m.includes('flash')),
+          ...preferred
+        ].filter((v, i, a) => a.indexOf(v) === i);
+
+        let lastError = '';
+        let connectedModel = '';
+
+        for (const model of candidates.slice(0, 5)) {
+          try {
+            const res = await fetchGeminiWithTimeout(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+              { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] },
+              12000
+            );
+            if (!res.ok) {
+              const txt = await res.text().catch(() => '');
+              lastError = `${model} -> HTTP ${res.status}: ${txt.slice(0, 120)}`;
+              if (res.status === 404 || res.status === 400) continue;
+              break;
+            }
+            connectedModel = model;
+            break;
+          } catch (e) {
+            lastError = `${model} -> ${formatFetchError(e)}`;
+          }
         }
-        if (!okModel) throw new Error(lastErr || '利用可能なモデルがありません');
-        stEl.textContent = `接続成功（${ver}/${okModel}）`; stEl.classList.remove('hidden');
-        showToast(`Gemini API（${okModel}）に接続できました`);
+
+        if (!connectedModel) {
+          throw new Error(lastError || '利用可能なGeminiモデルが見つかりませんでした');
+        }
+
+        statusEl.textContent = `API接続テスト成功！（${connectedModel}）`;
+        document.getElementById('scorecard-preview-area').classList.remove('hidden');
+        showToast(`Gemini API（${connectedModel}）に接続できました！`);
       } catch (err) {
-        const hint = looksLikeKey ? '' : '（AIza...形式のキーかご確認ください）';
-        errEl.textContent = `接続テスト失敗: ${err.message || err}${hint}`;
+        const detail = formatFetchError(err);
+        errEl.textContent = `接続テスト失敗: ${detail}`;
         errEl.classList.remove('hidden');
         showToast('接続テストに失敗しました', true);
-      } finally { btn.disabled = false; btn.textContent = 'API接続テストを実行'; }
+      } finally {
+        testBtn.disabled = false;
+        testBtn.textContent = 'API接続テストを実行';
+      }
     });
 
-    function fmtAngle(v) {
-      const n = Number(v);
-      if (!Number.isFinite(n)) return null;
-      const c = Math.max(-15, Math.min(15, Number(n.toFixed(1))));
-      if (Math.abs(c) < 0.05) return { text: '0.0°', label: 'スクエア' };
-      return { text: `${c > 0 ? '+' : ''}${c.toFixed(1)}°`, label: c < 0 ? '左（クローズ/引っかけ）' : '右（オープン/押し出し）' };
-    }
-    function renderPuttingCards(m) {
-      const panel = document.getElementById('putting-metrics-cards');
-      if (analysisMode !== 'putting' || !m) { panel.classList.add('hidden'); return; }
-      const f = fmtAngle(m.faceAngleDeg), l = fmtAngle(m.launchDirectionDeg);
-      document.getElementById('putting-face-angle-value').textContent = f ? f.text : '判定待ち';
-      document.getElementById('putting-face-angle-badge').textContent = f ? f.label : '未計測';
-      document.getElementById('putting-face-angle-sub').textContent = m.faceNote || 'インパクトコマのフェース面基準';
-      document.getElementById('putting-launch-dir-value').textContent = l ? l.text : '判定待ち';
-      document.getElementById('putting-launch-dir-badge').textContent = l ? l.label : '未計測';
-      document.getElementById('putting-launch-dir-sub').textContent = m.launchNote || '転がり確認コマ（30〜50cm付近）基準';
-      panel.classList.remove('hidden');
-    }
-    function renderReport(cards, metrics = null) {
-      renderPuttingCards(metrics);
-      document.getElementById('diagnosis-content').innerHTML = cards.map(c => `
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1.5">
-          <div class="text-[11px] font-bold text-golf-800">${escapeHtml(c.heading)}</div>
-          <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(c.body)}</p>
-        </div>`).join('');
-      document.getElementById('diagnosis-result').classList.remove('hidden');
-    }
+    const scorecardDropzone = document.getElementById('scorecard-dropzone');
+    const scorecardInput = document.getElementById('scorecard-input');
+    scorecardDropzone.addEventListener('click', () => scorecardInput.click());
+    scorecardInput.addEventListener('change', (e) => { if (e.target.files?.[0]) handleScorecardImage(e.target.files[0]); });
+    document.getElementById('clear-scorecard-btn').addEventListener('click', () => {
+      scorecardInput.value = '';
+      document.getElementById('scorecard-preview-area').classList.add('hidden');
+      document.getElementById('scorecard-error').classList.add('hidden');
+    });
 
-    function buildCalibrationHints() {
-      const items = calibrationLog.filter(x => x.mode === analysisMode).slice(-5);
-      if (!items.length) return { count: 0, text: '未登録', hints: [] };
-      const c = { left: 0, square: 0, right: 0 };
-      items.forEach(x => { if (c[x.actual] !== undefined) c[x.actual]++; });
-      return {
-        count: items.length,
-        text: `参照${items.length}件（左:${c.left} / スクエア:${c.square} / 右:${c.right}）`,
-        hints: items.map((x, i) => `事例${i+1}: 基準=${x.actual}, 比率=${(x.ratios||[]).join('/')}%`)
-      };
-    }
-    function updateCalibrationNote() {
-      const cal = buildCalibrationHints();
-      document.getElementById('calibration-status-note').textContent = `読取キャリブレーション: ${cal.text}（数値加算は行わず、動画の抽出条件・見本事例を参照）`;
-    }
+    async function handleScorecardImage(file) {
+      if (!file.type.startsWith('image/')) { showToast('画像ファイルを選択してください', true); return; }
+      const errEl = document.getElementById('scorecard-error');
+      const statusEl = document.getElementById('scorecard-status');
+      errEl.classList.add('hidden');
+      document.getElementById('scorecard-upload-prompt').classList.add('hidden');
+      document.getElementById('scorecard-loading').classList.remove('hidden');
 
-    document.getElementById('diagnose-btn').addEventListener('click', async () => {
-      const status = document.getElementById('ai-video-status');
-      const statusText = document.getElementById('ai-video-status-text');
-      const btn = document.getElementById('diagnose-btn');
-      status.classList.remove('hidden'); btn.disabled = true;
       try {
-        if (currentVideoFile) {
-          statusText.textContent = 'キーフレーム抽出中...';
-          extractedFrames = await extractFrames(currentVideoFile);
-          const panel = document.getElementById('extracted-frames-panel');
-          document.getElementById('extracted-frames-info').textContent = `${extractedFrames.length}コマ抽出済`;
-          document.getElementById('extracted-frames-grid').innerHTML = extractedFrames.map(f => `
-            <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-              <img src="${f.dataUrl}" class="w-full aspect-video object-cover">
-              <div class="px-2 py-1 bg-slate-800 text-white text-[10px] flex justify-between"><span>${escapeHtml(f.label)}</span><span>${f.timeSec}s</span></div>
-            </div>`).join('');
-          panel.classList.remove('hidden');
-        }
-        const cal = buildCalibrationHints();
+        const { base64, dataUrl, mimeType } = await compressImageToBase64(file);
+        document.getElementById('scorecard-thumb').src = dataUrl;
+        document.getElementById('scorecard-filename').textContent = `${file.name} (圧縮済)`;
+        document.getElementById('scorecard-preview-area').classList.remove('hidden');
+
         if (!geminiApiKey) {
-          renderReport([
-            { heading: '1. プレビュー診断', body: `モード: ${analysisMode === 'putting' ? 'パッティング' : 'フルスイング'} / 抽出: ${extractedFrames.length}コマ / ${cal.text}` },
-            { heading: '2. 確認ポイント', body: analysisMode === 'putting' ? '基準線に対するインパクトのフェース角と、転がり確認コマの軌道を確認してください。' : '切り返しでの前傾維持とフェースローテーションを確認してください。' },
-            { heading: '3. 次のステップ', body: 'Gemini APIキーを保存すると、動画コマから実測推定値を表示します。' }
-          ], analysisMode === 'putting' ? { faceAngleDeg: null, launchDirectionDeg: null, faceNote: 'APIキー設定で実測', launchNote: 'APIキー設定で実測' } : null);
-          showToast('プレビュー診断を表示しました');
+          statusEl.textContent = 'APIキー未設定';
+          errEl.textContent = 'Gemini APIキーを入力して保存してください。';
+          errEl.classList.remove('hidden');
           return;
         }
-        statusText.textContent = 'Gemini APIで解析中...';
-        const { ver, list } = await discoverModels(geminiApiKey);
-        const model = [...list.filter(m => m.includes('flash')), 'gemini-2.5-flash', 'gemini-2.0-flash'][0];
-        const prompt = analysisMode === 'putting'
-          ? `パッティング動画コマを診断し、数値加算はせず動画から直接観測した値のみでJSON {"faceAngleDeg":0.0,"launchDirectionDeg":0.0,"faceNote":"","launchNote":"","summary":"","cause":"","drill":""} を返してください。${cal.hints.join(' / ')}`
-          : `スイング動画コマを診断し、JSON {"summary":"","cause":"","drill":""} を返してください。${cal.hints.join(' / ')}`;
-        const parts = [{ text: prompt }];
-        extractedFrames.slice(0, 5).forEach(f => { if (f.base64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: f.base64 } }); });
-        const res = await fetch(`https://generativelanguage.googleapis.com/${ver}/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } })
-        });
-        if (!res.ok) throw new Error(parseApiError(await res.text().catch(()=>''), res.status));
-        const j = await res.json();
-        const raw = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-        const data = JSON.parse(raw);
-        renderReport([
-          { heading: `1. サマリー (${model})`, body: data.summary || '解析完了' },
-          { heading: '2. 原因', body: data.cause || '特記事項なし' },
-          { heading: '3. ドリル', body: data.drill || '基本反復' }
-        ], analysisMode === 'putting' ? { faceAngleDeg: data.faceAngleDeg, launchDirectionDeg: data.launchDirectionDeg, faceNote: data.faceNote, launchNote: data.launchNote } : null);
-        showToast('AI診断が完了しました');
+
+        statusEl.textContent = 'モデル確認中...';
+        const discovered = await discoverAvailableModels(geminiApiKey);
+        const models = discovered.length ? discovered : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: 'このゴルフスコアカードから date(YYYY-MM-DD), course, frontCourse(前半コース名), backCourse(後半コース名), frontScore(前半スコア), backScore(後半スコア), frontPutts(前半パット), backPutts(後半パット), score(合計スコア), putts(合計パット), threePutts, ob, miss, companions(他のプレーヤーの名前と合計スコアがあれば「田中 92, 佐藤 101」のような形式), memo をJSONで抽出してください。' },
+              { inlineData: { mimeType, data: base64 } }
+            ]
+          }],
+          generationConfig: { responseMimeType: 'application/json' }
+        };
+
+        let lastErrDetail = '';
+        let parsed = null;
+        let usedModel = '';
+
+        for (const model of models.slice(0, 4)) {
+          usedModel = model;
+          let modelSucceeded = false;
+
+          for (let attempt = 0; attempt < 2; attempt++) {
+            statusEl.textContent = attempt === 0 ? `${model} で解析中...` : `${model} を再試行中...`;
+            try {
+              const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+              const res = await fetchGeminiWithTimeout(url, payload, 25000);
+              if (!res.ok) {
+                const bodyText = await res.text().catch(() => '');
+                lastErrDetail = `HTTP ${res.status}: ${bodyText.slice(0, 140)}`;
+                if (res.status === 404) break;
+                if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt === 0) {
+                  await new Promise(r => setTimeout(r, 1500));
+                  continue;
+                }
+                break;
+              }
+              const json = await res.json();
+              const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+              const obj = JSON.parse(cleaned);
+              parsed = Array.isArray(obj) ? (obj[0] || null) : obj;
+              if (!parsed || typeof parsed !== 'object') throw new Error('JSON形式が不正です');
+              modelSucceeded = true;
+              break;
+            } catch (err) {
+              lastErrDetail = formatFetchError(err);
+              if (attempt === 0) {
+                await new Promise(r => setTimeout(r, 1500));
+              }
+            }
+          }
+
+          if (modelSucceeded && parsed) break;
+        }
+
+        if (!parsed) throw new Error(lastErrDetail || '解析結果を取得できませんでした');
+
+        const toValidInt = (v) => {
+          if (v === null || v === undefined || v === '') return null;
+          const n = Number(String(v).replace(/[^\d.-]/g, ''));
+          return Number.isFinite(n) ? Math.round(n) : null;
+        };
+        const toCleanStr = (v) => (v === null || v === undefined) ? '' : String(v).trim();
+
+        const frontScoreNum = toValidInt(parsed.frontScore);
+        const backScoreNum = toValidInt(parsed.backScore);
+        const frontPuttsNum = toValidInt(parsed.frontPutts);
+        const backPuttsNum = toValidInt(parsed.backPutts);
+
+        const computedTotalScore = (frontScoreNum !== null && backScoreNum !== null)
+          ? frontScoreNum + backScoreNum
+          : toValidInt(parsed.score);
+        const computedTotalPutts = (frontPuttsNum !== null && backPuttsNum !== null)
+          ? frontPuttsNum + backPuttsNum
+          : toValidInt(parsed.putts);
+
+        const parsedDate = toCleanStr(parsed.date).replace(/\//g, '-');
+        if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(parsedDate)) {
+          const [y, m, d] = parsedDate.split('-');
+          document.getElementById('round-date').value = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+        }
+        if (toCleanStr(parsed.course)) document.getElementById('round-course').value = toCleanStr(parsed.course);
+        if (toCleanStr(parsed.frontCourse)) document.getElementById('round-front-course').value = toCleanStr(parsed.frontCourse);
+        if (toCleanStr(parsed.backCourse)) document.getElementById('round-back-course').value = toCleanStr(parsed.backCourse);
+        if (frontScoreNum !== null) document.getElementById('round-front-score').value = frontScoreNum;
+        if (backScoreNum !== null) document.getElementById('round-back-score').value = backScoreNum;
+        if (frontPuttsNum !== null) document.getElementById('round-front-putts').value = frontPuttsNum;
+        if (backPuttsNum !== null) document.getElementById('round-back-putts').value = backPuttsNum;
+        if (computedTotalScore !== null) document.getElementById('round-score').value = computedTotalScore;
+        if (computedTotalPutts !== null) document.getElementById('round-putts').value = computedTotalPutts;
+        const threePuttsNum = toValidInt(parsed.threePutts);
+        const obNum = toValidInt(parsed.ob);
+        if (threePuttsNum !== null) document.getElementById('round-three-putts').value = threePuttsNum;
+        if (obNum !== null) document.getElementById('round-ob').value = obNum;
+        const missStr = toCleanStr(parsed.miss);
+        if (missStr) {
+          const sel = document.getElementById('round-miss');
+          if (Array.from(sel.options).some(o => o.value === missStr)) sel.value = missStr;
+        }
+        if (toCleanStr(parsed.companions)) document.getElementById('round-companions').value = toCleanStr(parsed.companions);
+        if (toCleanStr(parsed.memo)) document.getElementById('round-memo').value = toCleanStr(parsed.memo);
+
+        statusEl.textContent = `読み取り完了（${usedModel}）— 内容を確認・編集して「記録を保存する」を押してください`;
+        showToast('スコアカードをフォームに反映しました。ミスやメモを編集して保存してください。');
       } catch (err) {
-        renderReport([{ heading: '診断エラー', body: String(err.message || err) }, { heading: '確認', body: 'APIキーと接続テストをご確認ください。' }, { heading: '代替', body: 'プロンプトコピーからAI Studioをご利用いただけます。' }], null);
-        showToast('診断に失敗しました', true);
-      } finally { status.classList.add('hidden'); btn.disabled = false; }
-    });
-
-    document.querySelectorAll('.feedback-btn').forEach(b => b.addEventListener('click', () => {
-      calibrationLog.push({ mode: analysisMode, actual: b.dataset.feedback, ratios: [0,1,2,3].map(i => Number(document.getElementById(`frame-ratio-${i}`)?.value)||0) });
-      writeStore(STORAGE_KEY_CALIBRATION, JSON.stringify(calibrationLog));
-      updateCalibrationNote();
-      showToast('読取キャリブレーションを記録しました');
-    }));
-    document.getElementById('undo-feedback-btn').addEventListener('click', () => {
-      const i = [...calibrationLog].reverse().findIndex(x => x.mode === analysisMode);
-      if (i === -1) return;
-      calibrationLog.splice(calibrationLog.length - 1 - i, 1);
-      writeStore(STORAGE_KEY_CALIBRATION, JSON.stringify(calibrationLog));
-      updateCalibrationNote();
-    });
-    document.getElementById('reset-feedback-btn').addEventListener('click', () => {
-      calibrationLog = calibrationLog.filter(x => x.mode !== analysisMode);
-      writeStore(STORAGE_KEY_CALIBRATION, JSON.stringify(calibrationLog));
-      updateCalibrationNote();
-    });
-
-    document.getElementById('copy-swing-prompt-btn').addEventListener('click', async () => {
-      try { await navigator.clipboard?.writeText(`モード=${analysisMode} メモ=${document.getElementById('swing-note').value || 'なし'}`); showToast('プロンプトをコピーしました'); } catch (e) { showToast('コピー失敗', true); }
-    });
-
-    // ラウンド＆練習
-    function renderRounds() {
-      document.getElementById('round-count').textContent = rounds.length;
-      if (!rounds.length) return;
-      document.getElementById('stat-avg-score').textContent = (rounds.reduce((s,r)=>s+r.score,0)/rounds.length).toFixed(1);
-      document.getElementById('stat-avg-putt').textContent = (rounds.reduce((s,r)=>s+r.putts,0)/rounds.length).toFixed(1);
-      document.getElementById('stat-avg-ob').textContent = (rounds.reduce((s,r)=>s+r.ob,0)/rounds.length).toFixed(1);
-      document.getElementById('stat-top-miss').textContent = rounds[rounds.length-1]?.miss || '--';
-      document.getElementById('round-list').innerHTML = [...rounds].reverse().map(r => `
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex justify-between items-center">
-          <div><span class="font-bold text-golf-900 text-lg mr-2">${r.score}</span><span class="font-bold text-sm">${escapeHtml(r.course)}</span><span class="text-xs text-slate-400 ml-2">${escapeHtml(r.date)}</span><div class="text-xs text-slate-600 mt-0.5">パット:${r.putts} / OB:${r.ob} / ${escapeHtml(r.miss||'なし')}</div></div>
-          <button type="button" data-del="${escapeHtml(r.id)}" class="text-slate-400 hover:text-rose-600 p-2"><i class="fa-solid fa-trash-can"></i></button>
-        </div>`).join('');
+        const detail = formatFetchError(err);
+        statusEl.textContent = '読み取り失敗';
+        errEl.textContent = `詳細: ${detail}`;
+        errEl.classList.remove('hidden');
+        showToast('スコアカードの読み取りに失敗しました', true);
+      } finally {
+        document.getElementById('scorecard-loading').classList.add('hidden');
+        document.getElementById('scorecard-upload-prompt').classList.remove('hidden');
+      }
     }
-    document.getElementById('round-list').addEventListener('click', e => {
-      const b = e.target.closest('button[data-del]'); if (!b) return;
-      rounds = rounds.filter(r => r.id !== b.dataset.del);
-      writeStore(STORAGE_KEY_ROUNDS, JSON.stringify(rounds));
-      renderRounds();
+
+    function syncHalfTotals() {
+      const fScore = parseInt(document.getElementById('round-front-score').value, 10);
+      const bScore = parseInt(document.getElementById('round-back-score').value, 10);
+      if (Number.isFinite(fScore) && Number.isFinite(bScore)) {
+        document.getElementById('round-score').value = fScore + bScore;
+      }
+      const fPutts = parseInt(document.getElementById('round-front-putts').value, 10);
+      const bPutts = parseInt(document.getElementById('round-back-putts').value, 10);
+      if (Number.isFinite(fPutts) && Number.isFinite(bPutts)) {
+        document.getElementById('round-putts').value = fPutts + bPutts;
+      }
+    }
+    ['round-front-score', 'round-back-score', 'round-front-putts', 'round-back-putts'].forEach(id => {
+      document.getElementById(id).addEventListener('input', syncHalfTotals);
     });
+
     document.getElementById('round-date').valueAsDate = new Date();
-    document.getElementById('round-form').addEventListener('submit', e => {
+    document.getElementById('round-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      rounds.push({ id: 'r'+Date.now(), date: document.getElementById('round-date').value, course: document.getElementById('round-course').value.trim(), score: Number(document.getElementById('round-score').value), putts: Number(document.getElementById('round-putts').value), ob: Number(document.getElementById('round-ob').value)||0, miss: document.getElementById('round-miss').value, memo: document.getElementById('round-memo').value.trim() });
-      writeStore(STORAGE_KEY_ROUNDS, JSON.stringify(rounds));
-      e.target.reset(); document.getElementById('round-date').valueAsDate = new Date();
+      const frontCourse = document.getElementById('round-front-course').value.trim();
+      const backCourse = document.getElementById('round-back-course').value.trim();
+      const frontScoreRaw = parseInt(document.getElementById('round-front-score').value, 10);
+      const backScoreRaw = parseInt(document.getElementById('round-back-score').value, 10);
+      const frontPuttsRaw = parseInt(document.getElementById('round-front-putts').value, 10);
+      const backPuttsRaw = parseInt(document.getElementById('round-back-putts').value, 10);
+      const scoreVal = parseInt(document.getElementById('round-score').value, 10);
+      const puttsVal = parseInt(document.getElementById('round-putts').value, 10);
+
+      rounds.push({
+        id: 'round-' + Date.now(),
+        date: document.getElementById('round-date').value,
+        course: document.getElementById('round-course').value.trim(),
+        frontCourse,
+        backCourse,
+        frontScore: Number.isFinite(frontScoreRaw) ? frontScoreRaw : null,
+        backScore: Number.isFinite(backScoreRaw) ? backScoreRaw : null,
+        frontPutts: Number.isFinite(frontPuttsRaw) ? frontPuttsRaw : null,
+        backPutts: Number.isFinite(backPuttsRaw) ? backPuttsRaw : null,
+        score: (Number.isFinite(frontScoreRaw) && Number.isFinite(backScoreRaw)) ? (frontScoreRaw + backScoreRaw) : scoreVal,
+        putts: (Number.isFinite(frontPuttsRaw) && Number.isFinite(backPuttsRaw)) ? (frontPuttsRaw + backPuttsRaw) : puttsVal,
+        threePutts: parseInt(document.getElementById('round-three-putts').value, 10) || 0,
+        ob: parseInt(document.getElementById('round-ob').value, 10) || 0,
+        miss: document.getElementById('round-miss').value,
+        companions: document.getElementById('round-companions').value.trim(),
+        memo: document.getElementById('round-memo').value.trim()
+      });
+      rounds.sort((a, b) => new Date(a.date) - new Date(b.date));
+      saveRounds(); e.target.reset(); document.getElementById('round-date').valueAsDate = new Date();
       renderRounds(); showToast('保存しました');
     });
-
-    function renderPractice() {
-      document.getElementById('practice-analysis-summary').textContent = `${selectedDuration}分プラン`;
-      const items = [
-        { t: 'ハーフスイングでフェース管理', m: Math.round(selectedDuration * 0.5) },
-        { t: '1.5m＆3m 距離感・打ち出し確認', m: Math.round(selectedDuration * 0.5) }
-      ];
-      document.getElementById('practice-menu-list').innerHTML = items.map(x => `
-        <label class="flex items-center gap-3 bg-white rounded-2xl p-4 border border-slate-200/80 cursor-pointer">
-          <input type="checkbox" class="drill-checkbox w-5 h-5 accent-golf-700">
-          <div><div class="drill-title font-bold text-sm">${escapeHtml(x.t)} (${x.m}分)</div></div>
-        </label>`).join('');
+    function deleteRound(id) { rounds = rounds.filter(r => r.id !== id); saveRounds(); renderRounds(); }
+    function getMissStats(sourceRounds = rounds) {
+      if (!Array.isArray(sourceRounds) || !sourceRounds.length) return null;
+      const counts = {};
+      sourceRounds.forEach(r => {
+        if (!r.miss) return;
+        counts[r.miss] = (counts[r.miss] || 0) + 1;
+      });
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      return entries.length ? entries[0][0] : null;
     }
-    document.querySelectorAll('.duration-btn').forEach(b => b.addEventListener('click', () => { selectedDuration = Number(b.dataset.duration)||60; renderPractice(); }));
+    function updateYearSelectOptions() {
+      const years = Array.from(new Set(
+        rounds
+          .map(r => (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) ? r.date.slice(0, 4) : null)
+          .filter(Boolean)
+      )).sort((a, b) => b.localeCompare(a));
 
-    loadInitial(); updateModeUI(); applyFramePreset('auto'); renderRounds(); renderPractice();
+      const compSelect = document.getElementById('companion-year-select');
+      if (compSelect) {
+        if (selectedCompanionYear !== 'all' && !years.includes(selectedCompanionYear)) {
+          selectedCompanionYear = 'all';
+        }
+        compSelect.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
+        compSelect.value = selectedCompanionYear;
+      }
+
+      const chartSelect = document.getElementById('chart-year-select');
+      if (chartSelect) {
+        if (selectedChartYear !== 'all' && !years.includes(selectedChartYear)) {
+          selectedChartYear = 'all';
+        }
+        chartSelect.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
+        chartSelect.value = selectedChartYear;
+      }
+    }
+    document.getElementById('companion-year-select').addEventListener('change', (e) => {
+      selectedCompanionYear = e.target.value;
+      showAllCompanions = false;
+      renderCompanionStats();
+    });
+    document.getElementById('chart-year-select').addEventListener('change', (e) => {
+      selectedChartYear = e.target.value;
+      renderRounds();
+    });
+
+    function extractCompanionMatches(companionsText) {
+      if (!companionsText || typeof companionsText !== 'string') return [];
+      return companionsText
+        .split(/[,、/／\n]+/)
+        .map(chunk => chunk.trim())
+        .filter(Boolean)
+        .map(chunk => {
+          let score = null;
+          const parenMatch = chunk.match(/[（(]\s*(\d{2,3})\s*[）)]/);
+          const endMatch = chunk.match(/[:：]?\s*(\d{2,3})\s*$/);
+          if (parenMatch) score = parseInt(parenMatch[1], 10);
+          else if (endMatch) score = parseInt(endMatch[1], 10);
+
+          const name = chunk
+            .replace(/[（(][^）)]*[）)]/g, '')
+            .replace(/[:：]?\s*\d{2,3}\s*$/g, '')
+            .replace(/\s+\d{2,3}\s*$/g, '')
+            .trim();
+          return name ? { name, score: Number.isFinite(score) ? score : null } : null;
+        })
+        .filter(Boolean);
+    }
+
+    function renderCompanionStats() {
+      const container = document.getElementById('companion-stats-list');
+      if (!container) return;
+
+      const targetRounds = selectedCompanionYear === 'all'
+        ? rounds
+        : rounds.filter(r => r.date && r.date.startsWith(selectedCompanionYear + '-'));
+
+      const statsMap = new Map();
+
+      targetRounds.forEach(r => {
+        const entries = extractCompanionMatches(r.companions);
+        const seenInRound = new Set();
+        entries.forEach(({ name, score }) => {
+          if (seenInRound.has(name)) return;
+          seenInRound.add(name);
+
+          const prev = statsMap.get(name) || { name, count: 0, wins: 0, losses: 0, draws: 0, lastDate: '-', lastCourse: '' };
+          const isNewer = r.date && (prev.lastDate === '-' || r.date > prev.lastDate);
+
+          let winDelta = 0, lossDelta = 0, drawDelta = 0;
+          if (Number.isFinite(r.score) && Number.isFinite(score)) {
+            if (r.score < score) winDelta = 1;
+            else if (r.score > score) lossDelta = 1;
+            else drawDelta = 1;
+          }
+
+          statsMap.set(name, {
+            name,
+            count: prev.count + 1,
+            wins: prev.wins + winDelta,
+            losses: prev.losses + lossDelta,
+            draws: prev.draws + drawDelta,
+            lastDate: isNewer ? r.date : prev.lastDate,
+            lastCourse: isNewer ? (r.course || prev.lastCourse) : prev.lastCourse
+          });
+        });
+      });
+
+      const list = Array.from(statsMap.values()).sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return (b.lastDate || '').localeCompare(a.lastDate || '');
+      });
+
+      if (!list.length) {
+        container.innerHTML = '<p class="text-xs text-slate-400">選択した期間の同伴者記録がありません</p>';
+        return;
+      }
+
+      const limit = 5;
+      const hasMore = list.length > limit;
+      const visibleList = (hasMore && !showAllCompanions) ? list.slice(0, limit) : list;
+
+      const rowsHtml = visibleList.map(item => {
+        const hasRecord = (item.wins + item.losses + item.draws) > 0;
+        const recordText = hasRecord ? `${item.wins}勝 ${item.losses}敗 ${item.draws}分` : 'スコア未記録';
+        return `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5">
+          <div class="min-w-0 pr-3">
+            <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</p>
+            <p class="text-[11px] text-slate-500">最終ラウンド: ${item.lastDate}${item.lastCourse ? `（${item.lastCourse}）` : ''}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">${recordText}</span>
+            <span class="text-xs sm:text-sm font-bold text-golf-900 bg-golf-100 px-3 py-1 rounded-lg">${item.count}回</span>
+          </div>
+        </div>
+      `;
+      }).join('');
+
+      const toggleBtnHtml = hasMore ? `
+        <button type="button" id="toggle-companions-btn" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+          <i class="fa-solid ${showAllCompanions ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+          <span>${showAllCompanions ? '上位5人のみに折りたたむ' : `残り${list.length - limit}人を表示する`}</span>
+        </button>
+      ` : '';
+
+      container.innerHTML = rowsHtml + toggleBtnHtml;
+
+      const toggleBtn = document.getElementById('toggle-companions-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          showAllCompanions = !showAllCompanions;
+          renderCompanionStats();
+        });
+      }
+    }
+
+    function computeBestRecords(sourceRounds) {
+      let bestRound = null;
+      let halfBest = null;
+
+      sourceRounds.forEach(r => {
+        if (Number.isFinite(r.score)) {
+          if (!bestRound || r.score < bestRound.score) {
+            bestRound = { score: r.score, date: r.date, course: r.course };
+          }
+        }
+        const candidates = [];
+        if (Number.isFinite(r.frontScore)) {
+          candidates.push({ score: r.frontScore, date: r.date, halfLabel: '前半', course: r.frontCourse || r.course });
+        }
+        if (Number.isFinite(r.backScore)) {
+          candidates.push({ score: r.backScore, date: r.date, halfLabel: '後半', course: r.backCourse || r.course });
+        }
+        candidates.forEach(c => {
+          if (!halfBest || c.score < halfBest.score) {
+            halfBest = c;
+          }
+        });
+      });
+
+      return { bestRound, halfBest };
+    }
+
+    function renderRounds() {
+      updateYearSelectOptions();
+      const listEl = document.getElementById('round-list');
+      const courseBestEl = document.getElementById('course-best-list');
+      document.getElementById('round-count').textContent = rounds.length;
+      if (!rounds.length) {
+        ['stat-avg-score','stat-avg-putt','stat-avg-ob','stat-top-miss'].forEach(id => document.getElementById(id).textContent = '--');
+        document.getElementById('stat-best-score').textContent = '--';
+        document.getElementById('stat-best-score-sub').textContent = '';
+        document.getElementById('stat-half-best').textContent = '--';
+        document.getElementById('stat-half-best-sub').textContent = '';
+        if (courseBestEl) courseBestEl.innerHTML = '<p class="text-xs text-slate-400">まだ記録がありません</p>';
+        renderCompanionStats();
+        listEl.innerHTML = ''; return;
+      }
+
+      const courseBestMap = {};
+      rounds.forEach(r => {
+        const name = (r.course || '').trim();
+        if (!name || !Number.isFinite(r.score)) return;
+        if (!courseBestMap[name] || r.score < courseBestMap[name].score) {
+          courseBestMap[name] = { course: name, score: r.score, date: r.date };
+        }
+      });
+      if (courseBestEl) {
+        const courseBests = Object.values(courseBestMap).sort((a, b) => a.score - b.score);
+        courseBestEl.innerHTML = courseBests.map(cb => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+            <div class="min-w-0 pr-2">
+              <p class="text-xs font-bold text-slate-800 truncate">${cb.course}</p>
+              <p class="text-[10px] text-slate-500">${cb.date}</p>
+            </div>
+            <span class="text-sm font-bold text-golf-900 bg-golf-100 px-2.5 py-0.5 rounded-lg shrink-0">${cb.score}</span>
+          </div>
+        `).join('');
+      }
+
+      const filteredRounds = selectedChartYear === 'all'
+        ? rounds
+        : rounds.filter(r => r.date && r.date.startsWith(selectedChartYear + '-'));
+
+      if (!filteredRounds.length) {
+        ['stat-avg-score','stat-avg-putt','stat-avg-ob','stat-top-miss'].forEach(id => document.getElementById(id).textContent = '--');
+        document.getElementById('stat-best-score').textContent = '--';
+        document.getElementById('stat-best-score-sub').textContent = '';
+        document.getElementById('stat-half-best').textContent = '--';
+        document.getElementById('stat-half-best-sub').textContent = '';
+        renderCompanionStats();
+        listEl.innerHTML = '<p class="text-xs text-slate-400">選択した期間のラウンド記録がありません</p>';
+        renderScoreChart();
+        return;
+      }
+
+      document.getElementById('stat-avg-score').textContent = (filteredRounds.reduce((s, r) => s + r.score, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-avg-putt').textContent = (filteredRounds.reduce((s, r) => s + r.putts, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-avg-ob').textContent = (filteredRounds.reduce((s, r) => s + r.ob, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-top-miss').textContent = getMissStats(filteredRounds) || '--';
+
+      const { bestRound, halfBest } = computeBestRecords(filteredRounds);
+      document.getElementById('stat-best-score').textContent = bestRound ? `${bestRound.score}` : '--';
+      document.getElementById('stat-best-score-sub').textContent = bestRound ? bestRound.date : '';
+      document.getElementById('stat-half-best').textContent = halfBest ? `${halfBest.score}` : '--';
+      document.getElementById('stat-half-best-sub').textContent = halfBest ? `${halfBest.date}・${halfBest.halfLabel}` : '';
+
+      renderCompanionStats();
+
+      listEl.innerHTML = [...rounds].reverse().map(r => {
+        const frontInfo = (r.frontCourse || Number.isFinite(r.frontScore))
+          ? `前半: ${r.frontCourse ? r.frontCourse + ' ' : ''}${Number.isFinite(r.frontScore) ? r.frontScore + '打' : '-'}${Number.isFinite(r.frontPutts) ? `(${r.frontPutts}P)` : ''}`
+          : '';
+        const backInfo = (r.backCourse || Number.isFinite(r.backScore))
+          ? `後半: ${r.backCourse ? r.backCourse + ' ' : ''}${Number.isFinite(r.backScore) ? r.backScore + '打' : '-'}${Number.isFinite(r.backPutts) ? `(${r.backPutts}P)` : ''}`
+          : '';
+        const halfLine = [frontInfo, backInfo].filter(Boolean).join(' / ');
+        return `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between gap-3">
+          <div>
+            <span class="font-bold text-golf-900 text-lg mr-2">${r.score}</span>
+            <span class="font-bold text-sm">${r.course}</span>
+            <span class="text-xs text-slate-400 ml-1">${r.date}</span>
+            ${halfLine ? `<div class="text-xs text-golf-800 font-medium mt-1">${halfLine}</div>` : ''}
+            <div class="text-xs text-slate-600 mt-1">パット: ${r.putts} / OB: ${r.ob} / ミス: ${r.miss || 'なし'}</div>
+            ${r.companions ? `<div class="text-xs text-slate-700 mt-1"><i class="fa-solid fa-users text-golf-700 mr-1"></i>同伴者: ${r.companions}</div>` : ''}
+            ${r.memo ? `<div class="text-xs text-slate-500 mt-1">メモ: ${r.memo}</div>` : ''}
+          </div>
+          <button type="button" onclick="deleteRound('${r.id}')" class="text-slate-400 hover:text-rose-600 p-2 shrink-0"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+      `;
+      }).join('');
+
+      renderScoreChart();
+    }
+
+    function renderScoreChart() {
+      const c = document.getElementById('score-chart-container');
+      if (!c) return;
+
+      const chartRounds = (selectedChartYear === 'all'
+        ? rounds
+        : rounds.filter(r => r.date && r.date.startsWith(selectedChartYear + '-')))
+        .slice()
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      if (!chartRounds.length) {
+        c.innerHTML = '<div class="h-52 flex items-center justify-center text-xs text-slate-400">表示するラウンドデータがありません</div>';
+        return;
+      }
+
+      const validScores = chartRounds.map(r => Number(r.score)).filter(Number.isFinite);
+      const avgScore = validScores.length
+        ? validScores.reduce((sum, v) => sum + v, 0) / validScores.length
+        : 0;
+
+      const maxScore = Math.max(100, ...validScores, ...chartRounds.map(r => Number(r.putts) || 0)) + 12;
+      const minAxis = 0;
+      const span = Math.max(1, maxScore - minAxis);
+
+      const height = 230;
+      const topPad = 36;
+      const bottomPad = 40;
+      const leftAxisWidth = 40;
+      const barWidth = 44;
+      const barGap = 14;
+      const contentWidth = Math.max(520, leftAxisWidth + 16 + chartRounds.length * (barWidth + barGap));
+      const plotHeight = height - topPad - bottomPad;
+
+      const yForValue = (val) => topPad + ((maxScore - val) / span) * plotHeight;
+      const avgY = yForValue(avgScore);
+
+      let bestScoreVal = Infinity;
+      const bestRoundIds = new Set();
+      let halfBestVal = Infinity;
+      const halfBestRoundIds = new Set();
+
+      chartRounds.forEach(r => {
+        if (Number.isFinite(r.score)) {
+          if (r.score < bestScoreVal) {
+            bestScoreVal = r.score;
+            bestRoundIds.clear();
+            bestRoundIds.add(r.id);
+          } else if (r.score === bestScoreVal) {
+            bestRoundIds.add(r.id);
+          }
+        }
+        const halves = [r.frontScore, r.backScore].filter(Number.isFinite);
+        halves.forEach(h => {
+          if (h < halfBestVal) {
+            halfBestVal = h;
+            halfBestRoundIds.clear();
+            halfBestRoundIds.add(r.id);
+          } else if (h === halfBestVal) {
+            halfBestRoundIds.add(r.id);
+          }
+        });
+      });
+
+      const renderCrownSvg = (cx, cy, fill, stroke, titleText) => `
+        <g transform="translate(${(cx - 9).toFixed(1)}, ${(cy - 7).toFixed(1)})">
+          <title>${titleText}</title>
+          <path d="M1.5 12.5 L3 4.5 L7.2 8.2 L9 3 L10.8 8.2 L15 4.5 L16.5 12.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round" />
+          <rect x="2" y="12.5" width="14" height="2.2" rx="0.8" fill="${fill}" stroke="${stroke}" stroke-width="0.9" />
+        </g>
+      `;
+
+      const gridValues = [0, 40, 70, 100].filter(v => v <= maxScore);
+      const gridLines = gridValues.map(v => {
+        const y = yForValue(v);
+        return `
+          <line x1="${leftAxisWidth}" y1="${y.toFixed(1)}" x2="${contentWidth}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />
+          <text x="${leftAxisWidth - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${v}</text>
+        `;
+      }).join('');
+
+      const barsHtml = chartRounds.map((r, idx) => {
+        const x = leftAxisWidth + 12 + idx * (barWidth + barGap);
+        const score = Number(r.score) || 0;
+        const putts = Math.max(0, Math.min(score, Number(r.putts) || 0));
+
+        const scoreTopY = yForValue(score);
+        const scoreHeight = Math.max(4, (topPad + plotHeight) - scoreTopY);
+
+        const puttHeight = Math.max(2, (putts / span) * plotHeight);
+        const puttTopY = (topPad + plotHeight) - puttHeight;
+
+        const dateLabel = (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+          ? `${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))}`
+          : (r.date || '');
+
+        const isBest = bestRoundIds.has(r.id);
+        const isHalfBest = halfBestRoundIds.has(r.id);
+        const centerX = x + barWidth / 2;
+        const crownBaseY = Math.max(12, scoreTopY - 12);
+
+        let crownHtml = '';
+        if (isBest && isHalfBest) {
+          crownHtml =
+            renderCrownSvg(centerX - 10, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`) +
+            renderCrownSvg(centerX + 10, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        } else if (isBest) {
+          crownHtml = renderCrownSvg(centerX, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`);
+        } else if (isHalfBest) {
+          crownHtml = renderCrownSvg(centerX, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        }
+
+        return `
+          <g>
+            ${crownHtml}
+            <rect x="${x}" y="${scoreTopY.toFixed(1)}" width="${barWidth}" height="${scoreHeight.toFixed(1)}" rx="3" fill="#38bdf8" />
+            <rect x="${x}" y="${puttTopY.toFixed(1)}" width="${barWidth}" height="${puttHeight.toFixed(1)}" rx="2" fill="#84cc16" />
+            <text x="${x + barWidth / 2}" y="${Math.min(scoreTopY + 16, puttTopY - 6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">${score}</text>
+            ${putts > 0 ? `<text x="${x + barWidth / 2}" y="${Math.min(puttTopY + 16, topPad + plotHeight - 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">${putts}</text>` : ''}
+            <text x="${x + barWidth / 2}" y="${height - 18}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">${dateLabel}</text>
+            <title>${r.date} ${r.course || ''} / スコア: ${score} / パット: ${putts}</title>
+          </g>
+        `;
+      }).join('');
+
+      const avgLineHtml = validScores.length ? `
+        <line x1="${leftAxisWidth}" y1="${avgY.toFixed(1)}" x2="${contentWidth}" y2="${avgY.toFixed(1)}" stroke="#facc15" stroke-width="2" />
+        <text x="${contentWidth - 6}" y="${Math.max(14, avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#ca8a04">平均 ${avgScore.toFixed(1)}</text>
+      ` : '';
+
+      c.innerHTML = `
+        <svg viewBox="0 0 ${contentWidth} ${height}" style="width:${contentWidth}px;min-width:100%;height:${height}px;display:block;">
+          ${gridLines}
+          ${barsHtml}
+          ${avgLineHtml}
+          <line x1="${leftAxisWidth}" y1="${(topPad + plotHeight).toFixed(1)}" x2="${contentWidth}" y2="${(topPad + plotHeight).toFixed(1)}" stroke="#94a3b8" stroke-width="1.5" />
+        </svg>
+      `;
+    }
+
+    function renderPracticeMenu() {
+      const topMiss = getMissStats() || 'スライス';
+      const recent = rounds.slice(-3);
+      const avgPutts = recent.length
+        ? (recent.reduce((s, r) => s + (Number(r.putts) || 0), 0) / recent.length).toFixed(1)
+        : '--';
+      const avgOb = recent.length
+        ? (recent.reduce((s, r) => s + (Number(r.ob) || 0), 0) / recent.length).toFixed(1)
+        : '--';
+
+      const summaryEl = document.getElementById('practice-analysis-summary');
+      if (summaryEl) {
+        summaryEl.textContent = `直近${recent.length}R分析：最多ミス「${topMiss}」 / 平均パット ${avgPutts} / 平均OB ${avgOb}（${selectedDuration}分プラン）`;
+      }
+
+      document.querySelectorAll('.duration-btn').forEach(btn => {
+        const active = Number(btn.dataset.duration) === selectedDuration;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-golf-800', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      const baseDrills = [
+        { id: `miss-${topMiss}`, time: 20, tag: 'ミス対策', title: `${topMiss}改善ハーフスイング`, desc: '腰から腰までの振り幅でフェース向きと入射角を安定させる' },
+        { id: 'putting-distance', time: 15, tag: 'パット', title: '1.5m＆3m 距離感ラダー練習', desc: '3パットを減らすため、カップをオーバーさせるタッチを揃える' },
+        { id: 'ob-management', time: 15, tag: 'コース管理', title: 'ティーショット方向固定ドリル', desc: 'マン振りせず8割スイングでフェアウェイ幅に収めるルーティン化' },
+        { id: 'approach-wedge', time: 20, tag: 'アプローチ', title: '50yd以内 打ち分け練習', desc: 'キャリー基準を3種類作り、ザックリ・トップを防ぐ' },
+        { id: 'finishing-routine', time: 20, tag: '仕上げ', title: 'プレショットルーティン通し練習', desc: '後方確認→素振り→アドレス→打球まで毎回同じリズムで打つ' }
+      ];
+
+      const planTemplates = {
+        30: [{ index: 0, time: 18 }, { index: 1, time: 12 }],
+        60: [{ index: 0, time: 20 }, { index: 1, time: 15 }, { index: 2, time: 15 }, { index: 3, time: 10 }],
+        90: [{ index: 0, time: 25 }, { index: 1, time: 20 }, { index: 2, time: 15 }, { index: 3, time: 15 }, { index: 4, time: 15 }]
+      };
+      const selectedPlan = planTemplates[selectedDuration] || planTemplates[60];
+      const drills = selectedPlan.map(item => ({ ...baseDrills[item.index], time: item.time }));
+
+      const listEl = document.getElementById('practice-menu-list');
+      if (listEl) {
+        listEl.innerHTML = drills.map(d => `
+          <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-golf-300 bg-slate-50/60 cursor-pointer transition-colors">
+            <input type="checkbox" class="drill-checkbox mt-1 w-5 h-5 accent-golf-700" data-id="${d.id}" ${checkedDrills[d.id] ? 'checked' : ''}>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-golf-100 text-golf-800">${d.tag}</span>
+                <span class="drill-title font-bold text-sm text-slate-800">${d.title} (${d.time}分)</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">${d.desc}</p>
+            </div>
+          </label>
+        `).join('');
+
+        listEl.querySelectorAll('.drill-checkbox').forEach(cb => {
+          cb.addEventListener('change', e => {
+            checkedDrills[e.target.dataset.id] = e.target.checked;
+            saveChecks();
+            updatePracticeProgress(drills);
+          });
+        });
+      }
+
+      updatePracticeProgress(drills);
+    }
+
+    function updatePracticeProgress(drills) {
+      const total = drills.length;
+      const done = drills.filter(d => Boolean(checkedDrills[d.id])).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      const textEl = document.getElementById('practice-progress-text');
+      const barEl = document.getElementById('practice-progress-bar');
+      if (textEl) textEl.textContent = `${done} / ${total} 完了`;
+      if (barEl) barEl.style.width = `${pct}%`;
+    }
+
+    document.querySelectorAll('.duration-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.duration);
+        if (Number.isFinite(mins)) {
+          selectedDuration = mins;
+          renderPracticeMenu();
+        }
+      });
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ rounds, checkedDrills }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'golf-backup.json'; a.click();
+    });
+    document.getElementById('import-json-input').addEventListener('change', async e => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const data = JSON.parse(await f.text());
+      if (Array.isArray(data.rounds)) { rounds = data.rounds; saveRounds(); renderRounds(); }
+    });
+    document.getElementById('restore-samples-btn').addEventListener('click', () => { rounds = [...SAMPLE_ROUNDS]; saveRounds(); renderRounds(); });
+    document.getElementById('reset-checks-btn').addEventListener('click', () => { checkedDrills = {}; saveChecks(); renderPracticeMenu(); });
+    document.getElementById('copy-round-prompt-btn').addEventListener('click', () => {
+      navigator.clipboard?.writeText(JSON.stringify(rounds.slice(-5))); showToast('コピーしました');
+    });
+
+    function updateAnalysisModeUI() {
+      const isPutting = analysisMode === 'putting';
+      document.querySelectorAll('.analysis-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === analysisMode;
+        btn.classList.toggle('bg-golf-800', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-golf-300', active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('hover:bg-slate-100', !active);
+      });
+
+      const banner = document.getElementById('mode-indicator-banner');
+      const icon = document.getElementById('mode-indicator-icon');
+      const text = document.getElementById('mode-indicator-text');
+      const title = document.getElementById('video-panel-title');
+      const badge = document.getElementById('putting-camera-badge');
+      const diagBtnText = document.getElementById('diagnose-btn-text');
+      const diagTitle = document.getElementById('diag-title');
+      const diagBadge = document.getElementById('diag-badge');
+      const optionsTitle = document.getElementById('diag-options-title');
+
+      if (banner) {
+        banner.className = isPutting
+          ? 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-900 text-white text-xs font-bold shadow-sm ring-1 ring-emerald-400/60'
+          : 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-golf-900 text-white text-xs font-bold shadow-sm ring-1 ring-golf-500/60';
+      }
+      if (icon) {
+        icon.className = isPutting
+          ? 'fa-solid fa-circle-dot text-emerald-300'
+          : 'fa-solid fa-person-running text-emerald-300';
+      }
+      if (text) text.textContent = isPutting ? 'パッティング分析' : 'フルスイング診断';
+      if (title) {
+        title.innerHTML = isPutting
+          ? '<i class="fa-solid fa-circle-dot text-emerald-600"></i>パッティング動画のアップロード'
+          : '<i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>スイング動画のアップロード';
+      }
+      if (badge) badge.classList.toggle('hidden', !isPutting);
+      if (optionsTitle) optionsTitle.textContent = isPutting ? 'パッティング条件の入力' : '悩み・診断条件の入力';
+      if (diagBtnText) {
+        diagBtnText.textContent = isPutting
+          ? 'パッティングAI分析を実行'
+          : 'フルスイングAI診断を実行（プレビュー）';
+      }
+      if (diagTitle) diagTitle.textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
+      if (diagBadge) diagBadge.textContent = isPutting ? '動画直接解析' : 'フルスイング対策';
+
+      document.getElementById('swing-options').classList.toggle('hidden', isPutting);
+      document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
+    }
+
+    document.querySelectorAll('.analysis-mode-btn').forEach(b => b.addEventListener('click', () => {
+      analysisMode = b.dataset.mode;
+      updateAnalysisModeUI();
+      applyFramePreset(document.getElementById('frame-preset-select')?.value || 'auto');
+    }));
+    updateAnalysisModeUI();
+
+    function getFrameRatiosFromInputs() {
+      const defaults = analysisMode === 'putting' ? [12, 34, 50, 72] : [8, 32, 56, 82];
+      const clampRatio = (val, fallback) => {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        return Math.max(0, Math.min(99, Math.round(num)));
+      };
+      const ratios = [0, 1, 2, 3].map((i) => {
+        const el = document.getElementById(`frame-ratio-${i}`);
+        return clampRatio(el ? el.value : defaults[i], defaults[i]);
+      });
+      for (let i = 1; i < ratios.length; i++) {
+        if (ratios[i] <= ratios[i - 1]) {
+          ratios[i] = Math.min(99, ratios[i - 1] + 1);
+        }
+      }
+      return ratios;
+    }
+
+    function applyFramePreset(preset = 'auto') {
+      const presets = {
+        'swing-slow': [6, 30, 58, 85],
+        'swing-fast': [10, 35, 54, 78],
+        'putting': [12, 34, 50, 72],
+        'auto': analysisMode === 'putting' ? [12, 34, 50, 72] : [8, 32, 56, 82]
+      };
+      const ratios = presets[preset] || presets.auto;
+      ratios.forEach((ratio, idx) => {
+        const input = document.getElementById(`frame-ratio-${idx}`);
+        if (input) input.value = ratio;
+      });
+      const select = document.getElementById('frame-preset-select');
+      if (select && preset !== 'auto' && select.value !== preset) {
+        select.value = preset;
+      }
+      return ratios;
+    }
+
+    document.getElementById('frame-preset-select')?.addEventListener('change', (e) => {
+      applyFramePreset(e.target.value);
+    });
+    [0, 1, 2, 3].forEach((idx) => {
+      document.getElementById(`frame-ratio-${idx}`)?.addEventListener('change', () => {
+        getFrameRatiosFromInputs();
+      });
+    });
+
+    function syncConcernTagStyles(selector, selectedSet, attrName) {
+      document.querySelectorAll(selector).forEach(btn => {
+        const val = btn.dataset[attrName];
+        const active = selectedSet.has(val);
+        btn.className = active
+          ? `${btn.classList[0]} px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white`
+          : `${btn.classList[0]} px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600`;
+      });
+    }
+
+    document.querySelectorAll('.concern-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.concern;
+        if (!val) return;
+        if (selectedConcerns.has(val) && selectedConcerns.size > 1) selectedConcerns.delete(val);
+        else { selectedConcerns.clear(); selectedConcerns.add(val); }
+        syncConcernTagStyles('.concern-btn', selectedConcerns, 'concern');
+      });
+    });
+
+    loadData(); renderRounds(); renderPracticeMenu();
   </script>
 </body>
 </html>
