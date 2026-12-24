@@ -270,30 +270,38 @@
 
     <!-- TAB 2: ラウンド記録 -->
     <section id="tab-round" class="tab-content hidden fade-in space-y-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均スコア</p><p class="text-2xl sm:text-3xl font-bold text-golf-900" id="stat-avg-score">--</p></div>
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均パット数</p><p class="text-2xl sm:text-3xl font-bold text-golf-800" id="stat-avg-putt">--</p></div>
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">平均OB・ペナルティ</p><p class="text-2xl sm:text-3xl font-bold text-amber-600" id="stat-avg-ob">--</p></div>
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">最多のミス傾向</p><p class="text-lg sm:text-xl font-bold text-rose-600 truncate" id="stat-top-miss">--</p></div>
+        <div class="bg-golf-50 rounded-2xl p-4 shadow-sm border border-golf-200/80">
+          <p class="text-xs font-semibold text-golf-800 mb-1">ベストスコア</p>
+          <p class="text-2xl sm:text-3xl font-bold text-golf-900 leading-tight" id="stat-best-score">--</p>
+          <p class="text-[11px] font-medium text-golf-700/90 mt-0.5 truncate" id="stat-best-score-sub"></p>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-4 shadow-sm border border-emerald-200/80">
+          <p class="text-xs font-semibold text-emerald-800 mb-1">ハーフベスト</p>
+          <p class="text-2xl sm:text-3xl font-bold text-emerald-900 leading-tight" id="stat-half-best">--</p>
+          <p class="text-[11px] font-medium text-emerald-700/90 mt-0.5 truncate" id="stat-half-best-sub"></p>
+        </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <label for="stats-year-select" class="text-xs font-bold text-slate-600">集計年（平均スコア・平均パット）:</label>
-          <select id="stats-year-select" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white text-slate-800">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h3 class="text-sm font-bold text-golf-900">スコア推移グラフ</h3>
+            <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>平均</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>スコア</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-lime-500"></span>パット</span>
+            </div>
+          </div>
+          <select id="chart-year-select" class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold bg-white text-slate-800">
             <option value="all">全期間</option>
           </select>
         </div>
-        <div class="flex flex-wrap items-center gap-4 text-xs">
-          <div class="bg-golf-50 border border-golf-200/80 rounded-xl px-3 py-1.5">
-            <span class="text-slate-500 font-semibold">ベストスコア:</span>
-            <span id="stat-best-score" class="font-bold text-golf-900 ml-1">--</span>
-          </div>
-          <div class="bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-1.5">
-            <span class="text-slate-500 font-semibold">ハーフベスト:</span>
-            <span id="stat-half-best" class="font-bold text-emerald-900 ml-1">--</span>
-          </div>
-        </div>
+        <div id="score-chart-container" class="w-full overflow-x-auto bg-slate-50 rounded-xl border border-slate-200/70"></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -399,22 +407,6 @@
 
         <div class="lg:col-span-7 space-y-5">
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div class="flex items-center gap-3 flex-wrap">
-                <h3 class="text-sm font-bold text-golf-900">スコア推移グラフ</h3>
-                <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>平均</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>スコア</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-lime-500"></span>パット</span>
-                </div>
-              </div>
-              <select id="chart-year-select" class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold bg-white text-slate-800">
-                <option value="all">全期間</option>
-              </select>
-            </div>
-            <div id="score-chart-container" class="w-full overflow-x-auto bg-slate-50 rounded-xl border border-slate-200/70"></div>
-          </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
             <h3 class="text-sm font-bold text-golf-900 mb-3 flex items-center gap-2">
               <i class="fa-solid fa-trophy text-amber-500"></i>コース別ベストスコア
             </h3>
@@ -500,13 +492,15 @@
     let currentVideoFile = null;
     let currentVideoUrl = null;
     let storageMode = 'localStorage';
-    let selectedStatsYear = 'all';
     let selectedCompanionYear = 'all';
     let selectedChartYear = 'all';
     let showAllCompanions = false;
 
     const SAMPLE_ROUNDS = [
-      { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 52, backScore: 50, frontPutts: 19, backPutts: 19, score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
+      { id: 'sample-2025-1', date: '2025-07-19', course: 'ノースカントリーGC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 51, backScore: 53, frontPutts: 18, backPutts: 20, score: 104, putts: 38, threePutts: 3, ob: 4, miss: 'スライス', memo: '2025年夏ラウンド。' },
+      { id: 'sample-2025-2', date: '2025-09-21', course: 'マウンテンビューCC', frontCourse: '東コース', backCourse: '西コース', frontScore: 47, backScore: 51, frontPutts: 17, backPutts: 18, score: 98, putts: 35, threePutts: 2, ob: 2, miss: 'ダフリ', memo: '2025年ベスト更新。' },
+      { id: 'sample-2025-3', date: '2025-11-08', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 49, backScore: 46, frontPutts: 17, backPutts: 16, score: 95, putts: 33, threePutts: 1, ob: 1, miss: 'フック', memo: '後半46でハーフベスト。' },
+      { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 52, backScore: '50', frontPutts: 19, backPutts: 19, score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
       { id: 'sample-2', date: '2026-11-03', course: 'レイクサイドGC', frontCourse: '東コース', backCourse: '西コース', frontScore: 48, backScore: 49, frontPutts: 17, backPutts: 18, score: 97, putts: 35, threePutts: 2, ob: 2, miss: 'スライス', memo: 'アイアン安定。' },
       { id: 'sample-3', date: '2026-11-24', course: 'サニーバレーCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 46, backScore: 48, frontPutts: 16, backPutts: 18, score: 94, putts: 34, threePutts: 1, ob: 1, miss: 'アプローチのザックリ', memo: 'ベスト更新。' }
     ];
@@ -569,7 +563,6 @@
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     document.getElementById('jump-backup-btn').addEventListener('click', () => { switchTab('round'); document.getElementById('backup-section').scrollIntoView({ behavior: 'smooth' }); });
 
-    // 画像リサイズ＆JPEG圧縮（通信失敗対策）
     function compressImageToBase64(file, maxSide = 1280, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -754,7 +747,6 @@
           usedModel = model;
           let modelSucceeded = false;
 
-          // 混雑(503)やレート制限(429)時は同一モデルで短時間リトライしてから次モデルへフォールバック
           for (let attempt = 0; attempt < 2; attempt++) {
             statusEl.textContent = attempt === 0 ? `${model} で解析中...` : `${model} を再試行中...`;
             try {
@@ -850,7 +842,6 @@
       }
     }
 
-    // 前半・後半入力から合計を自動補完
     function syncHalfTotals() {
       const fScore = parseInt(document.getElementById('round-front-score').value, 10);
       const bScore = parseInt(document.getElementById('round-back-score').value, 10);
@@ -867,7 +858,6 @@
       document.getElementById(id).addEventListener('input', syncHalfTotals);
     });
 
-    // フォーム・履歴・練習メニュー初期化
     document.getElementById('round-date').valueAsDate = new Date();
     document.getElementById('round-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -903,10 +893,10 @@
       renderRounds(); showToast('保存しました');
     });
     function deleteRound(id) { rounds = rounds.filter(r => r.id !== id); saveRounds(); renderRounds(); }
-    function getMissStats() {
-      if (!rounds.length) return null;
+    function getMissStats(sourceRounds = rounds) {
+      if (!Array.isArray(sourceRounds) || !sourceRounds.length) return null;
       const counts = {};
-      rounds.forEach(r => {
+      sourceRounds.forEach(r => {
         if (!r.miss) return;
         counts[r.miss] = (counts[r.miss] || 0) + 1;
       });
@@ -914,19 +904,11 @@
       return entries.length ? entries[0][0] : null;
     }
     function updateYearSelectOptions() {
-      const select = document.getElementById('stats-year-select');
-      if (!select) return;
       const years = Array.from(new Set(
         rounds
           .map(r => (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) ? r.date.slice(0, 4) : null)
           .filter(Boolean)
       )).sort((a, b) => b.localeCompare(a));
-
-      if (selectedStatsYear !== 'all' && !years.includes(selectedStatsYear)) {
-        selectedStatsYear = 'all';
-      }
-      select.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
-      select.value = selectedStatsYear;
 
       const compSelect = document.getElementById('companion-year-select');
       if (compSelect) {
@@ -946,10 +928,6 @@
         chartSelect.value = selectedChartYear;
       }
     }
-    document.getElementById('stats-year-select').addEventListener('change', (e) => {
-      selectedStatsYear = e.target.value;
-      renderRounds();
-    });
     document.getElementById('companion-year-select').addEventListener('change', (e) => {
       selectedCompanionYear = e.target.value;
       showAllCompanions = false;
@@ -957,28 +935,9 @@
     });
     document.getElementById('chart-year-select').addEventListener('change', (e) => {
       selectedChartYear = e.target.value;
-      renderScoreChart();
+      renderRounds();
     });
 
-    function extractCompanionNames(companionsText) {
-      if (!companionsText || typeof companionsText !== 'string') return [];
-      return companionsText
-        .split(/[,、/／\n]+/)
-        .map(chunk => chunk.trim())
-        .filter(Boolean)
-        .map(chunk => {
-          // 「田中 92」「佐藤（101）」「鈴木:88」などから名前部分のみ抽出
-          const name = chunk
-            .replace(/[（(][^）)]*[）)]/g, '')
-            .replace(/[:：]?\s*\d{2,3}\s*$/g, '')
-            .replace(/\s+\d{2,3}\s*$/g, '')
-            .trim();
-          return name;
-        })
-        .filter(Boolean);
-    }
-
-    // 同伴者テキストから「名前とスコア」を抽出（スコアがない場合は null）
     function extractCompanionMatches(companionsText) {
       if (!companionsText || typeof companionsText !== 'string') return [];
       return companionsText
@@ -1125,7 +1084,9 @@
       if (!rounds.length) {
         ['stat-avg-score','stat-avg-putt','stat-avg-ob','stat-top-miss'].forEach(id => document.getElementById(id).textContent = '--');
         document.getElementById('stat-best-score').textContent = '--';
+        document.getElementById('stat-best-score-sub').textContent = '';
         document.getElementById('stat-half-best').textContent = '--';
+        document.getElementById('stat-half-best-sub').textContent = '';
         if (courseBestEl) courseBestEl.innerHTML = '<p class="text-xs text-slate-400">まだ記録がありません</p>';
         renderCompanionStats();
         listEl.innerHTML = ''; return;
@@ -1152,23 +1113,32 @@
         `).join('');
       }
 
-      const filteredRounds = selectedStatsYear === 'all'
+      const filteredRounds = selectedChartYear === 'all'
         ? rounds
-        : rounds.filter(r => r.date && r.date.startsWith(selectedStatsYear + '-'));
-      const statsTarget = filteredRounds.length ? filteredRounds : rounds;
+        : rounds.filter(r => r.date && r.date.startsWith(selectedChartYear + '-'));
 
-      document.getElementById('stat-avg-score').textContent = (statsTarget.reduce((s, r) => s + r.score, 0) / statsTarget.length).toFixed(1);
-      document.getElementById('stat-avg-putt').textContent = (statsTarget.reduce((s, r) => s + r.putts, 0) / statsTarget.length).toFixed(1);
-      document.getElementById('stat-avg-ob').textContent = (statsTarget.reduce((s, r) => s + r.ob, 0) / statsTarget.length).toFixed(1);
-      document.getElementById('stat-top-miss').textContent = getMissStats() || '--';
+      if (!filteredRounds.length) {
+        ['stat-avg-score','stat-avg-putt','stat-avg-ob','stat-top-miss'].forEach(id => document.getElementById(id).textContent = '--');
+        document.getElementById('stat-best-score').textContent = '--';
+        document.getElementById('stat-best-score-sub').textContent = '';
+        document.getElementById('stat-half-best').textContent = '--';
+        document.getElementById('stat-half-best-sub').textContent = '';
+        renderCompanionStats();
+        listEl.innerHTML = '<p class="text-xs text-slate-400">選択した期間のラウンド記録がありません</p>';
+        renderScoreChart();
+        return;
+      }
 
-      const { bestRound, halfBest } = computeBestRecords(rounds);
-      document.getElementById('stat-best-score').textContent = bestRound
-        ? `${bestRound.score}（${bestRound.date}）`
-        : '--';
-      document.getElementById('stat-half-best').textContent = halfBest
-        ? `${halfBest.score}（${halfBest.date}・${halfBest.halfLabel}）`
-        : '--';
+      document.getElementById('stat-avg-score').textContent = (filteredRounds.reduce((s, r) => s + r.score, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-avg-putt').textContent = (filteredRounds.reduce((s, r) => s + r.putts, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-avg-ob').textContent = (filteredRounds.reduce((s, r) => s + r.ob, 0) / filteredRounds.length).toFixed(1);
+      document.getElementById('stat-top-miss').textContent = getMissStats(filteredRounds) || '--';
+
+      const { bestRound, halfBest } = computeBestRecords(filteredRounds);
+      document.getElementById('stat-best-score').textContent = bestRound ? `${bestRound.score}` : '--';
+      document.getElementById('stat-best-score-sub').textContent = bestRound ? bestRound.date : '';
+      document.getElementById('stat-half-best').textContent = halfBest ? `${halfBest.score}` : '--';
+      document.getElementById('stat-half-best-sub').textContent = halfBest ? `${halfBest.date}・${halfBest.halfLabel}` : '';
 
       renderCompanionStats();
 
@@ -1224,7 +1194,7 @@
       const span = Math.max(1, maxScore - minAxis);
 
       const height = 230;
-      const topPad = 24;
+      const topPad = 36;
       const bottomPad = 40;
       const leftAxisWidth = 40;
       const barWidth = 44;
@@ -1234,6 +1204,42 @@
 
       const yForValue = (val) => topPad + ((maxScore - val) / span) * plotHeight;
       const avgY = yForValue(avgScore);
+
+      // 表示対象期間内でのベストスコア（18H）とハーフベスト（前半/後半）を特定
+      let bestScoreVal = Infinity;
+      const bestRoundIds = new Set();
+      let halfBestVal = Infinity;
+      const halfBestRoundIds = new Set();
+
+      chartRounds.forEach(r => {
+        if (Number.isFinite(r.score)) {
+          if (r.score < bestScoreVal) {
+            bestScoreVal = r.score;
+            bestRoundIds.clear();
+            bestRoundIds.add(r.id);
+          } else if (r.score === bestScoreVal) {
+            bestRoundIds.add(r.id);
+          }
+        }
+        const halves = [r.frontScore, r.backScore].filter(Number.isFinite);
+        halves.forEach(h => {
+          if (h < halfBestVal) {
+            halfBestVal = h;
+            halfBestRoundIds.clear();
+            halfBestRoundIds.add(r.id);
+          } else if (h === halfBestVal) {
+            halfBestRoundIds.add(r.id);
+          }
+        });
+      });
+
+      const renderCrownSvg = (cx, cy, fill, stroke, titleText) => `
+        <g transform="translate(${(cx - 9).toFixed(1)}, ${(cy - 7).toFixed(1)})">
+          <title>${titleText}</title>
+          <path d="M1.5 12.5 L3 4.5 L7.2 8.2 L9 3 L10.8 8.2 L15 4.5 L16.5 12.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round" />
+          <rect x="2" y="12.5" width="14" height="2.2" rx="0.8" fill="${fill}" stroke="${stroke}" stroke-width="0.9" />
+        </g>
+      `;
 
       const gridValues = [0, 40, 70, 100].filter(v => v <= maxScore);
       const gridLines = gridValues.map(v => {
@@ -1259,8 +1265,25 @@
           ? `${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))}`
           : (r.date || '');
 
+        const isBest = bestRoundIds.has(r.id);
+        const isHalfBest = halfBestRoundIds.has(r.id);
+        const centerX = x + barWidth / 2;
+        const crownBaseY = Math.max(12, scoreTopY - 12);
+
+        let crownHtml = '';
+        if (isBest && isHalfBest) {
+          crownHtml =
+            renderCrownSvg(centerX - 10, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`) +
+            renderCrownSvg(centerX + 10, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        } else if (isBest) {
+          crownHtml = renderCrownSvg(centerX, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`);
+        } else if (isHalfBest) {
+          crownHtml = renderCrownSvg(centerX, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        }
+
         return `
           <g>
+            ${crownHtml}
             <rect x="${x}" y="${scoreTopY.toFixed(1)}" width="${barWidth}" height="${scoreHeight.toFixed(1)}" rx="3" fill="#38bdf8" />
             <rect x="${x}" y="${puttTopY.toFixed(1)}" width="${barWidth}" height="${puttHeight.toFixed(1)}" rx="2" fill="#84cc16" />
             <text x="${x + barWidth / 2}" y="${Math.min(scoreTopY + 16, puttTopY - 6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">${score}</text>
@@ -1285,6 +1308,7 @@
         </svg>
       `;
     }
+
     function renderPracticeMenu() {
       const topMiss = getMissStats() || 'スライス';
       const recent = rounds.slice(-3);
@@ -1300,7 +1324,6 @@
         summaryEl.textContent = `直近${recent.length}R分析：最多ミス「${topMiss}」 / 平均パット ${avgPutts} / 平均OB ${avgOb}（${selectedDuration}分プラン）`;
       }
 
-      // 選択中の練習時間（30 / 60 / 90分）に応じてボタンの見た目を同期
       document.querySelectorAll('.duration-btn').forEach(btn => {
         const active = Number(btn.dataset.duration) === selectedDuration;
         btn.classList.toggle('bg-white', active);
@@ -1309,70 +1332,21 @@
         btn.classList.toggle('text-slate-600', !active);
       });
 
-      // ミス傾向・OB・パットに応じたドリル群を組み立て
       const baseDrills = [
-        {
-          id: `miss-${topMiss}`,
-          time: 20,
-          tag: 'ミス対策',
-          title: `${topMiss}改善ハーフスイング`,
-          desc: '腰から腰までの振り幅でフェース向きと入射角を安定させる'
-        },
-        {
-          id: 'putting-distance',
-          time: 15,
-          tag: 'パット',
-          title: '1.5m＆3m 距離感ラダー練習',
-          desc: '3パットを減らすため、カップをオーバーさせるタッチを揃える'
-        },
-        {
-          id: 'ob-management',
-          time: 15,
-          tag: 'コース管理',
-          title: 'ティーショット方向固定ドリル',
-          desc: 'マン振りせず8割スイングでフェアウェイ幅に収めるルーティン化'
-        },
-        {
-          id: 'approach-wedge',
-          time: 20,
-          tag: 'アプローチ',
-          title: '50yd以内 打ち分け練習',
-          desc: 'キャリー基準を3種類作り、ザックリ・トップを防ぐ'
-        },
-        {
-          id: 'finishing-routine',
-          time: 20,
-          tag: '仕上げ',
-          title: 'プレショットルーティン通し練習',
-          desc: '後方確認→素振り→アドレス→打球まで毎回同じリズムで打つ'
-        }
+        { id: `miss-${topMiss}`, time: 20, tag: 'ミス対策', title: `${topMiss}改善ハーフスイング`, desc: '腰から腰までの振り幅でフェース向きと入射角を安定させる' },
+        { id: 'putting-distance', time: 15, tag: 'パット', title: '1.5m＆3m 距離感ラダー練習', desc: '3パットを減らすため、カップをオーバーさせるタッチを揃える' },
+        { id: 'ob-management', time: 15, tag: 'コース管理', title: 'ティーショット方向固定ドリル', desc: 'マン振りせず8割スイングでフェアウェイ幅に収めるルーティン化' },
+        { id: 'approach-wedge', time: 20, tag: 'アプローチ', title: '50yd以内 打ち分け練習', desc: 'キャリー基準を3種類作り、ザックリ・トップを防ぐ' },
+        { id: 'finishing-routine', time: 20, tag: '仕上げ', title: 'プレショットルーティン通し練習', desc: '後方確認→素振り→アドレス→打球まで毎回同じリズムで打つ' }
       ];
 
-      // 選択時間に合わせてドリル数と各メニューの配分時間を調整（合計が30 / 60 / 90分に一致）
       const planTemplates = {
-        30: [
-          { index: 0, time: 18 },
-          { index: 1, time: 12 }
-        ],
-        60: [
-          { index: 0, time: 20 },
-          { index: 1, time: 15 },
-          { index: 2, time: 15 },
-          { index: 3, time: 10 }
-        ],
-        90: [
-          { index: 0, time: 25 },
-          { index: 1, time: 20 },
-          { index: 2, time: 15 },
-          { index: 3, time: 15 },
-          { index: 4, time: 15 }
-        ]
+        30: [{ index: 0, time: 18 }, { index: 1, time: 12 }],
+        60: [{ index: 0, time: 20 }, { index: 1, time: 15 }, { index: 2, time: 15 }, { index: 3, time: 10 }],
+        90: [{ index: 0, time: 25 }, { index: 1, time: 20 }, { index: 2, time: 15 }, { index: 3, time: 15 }, { index: 4, time: 15 }]
       };
       const selectedPlan = planTemplates[selectedDuration] || planTemplates[60];
-      const drills = selectedPlan.map(item => ({
-        ...baseDrills[item.index],
-        time: item.time
-      }));
+      const drills = selectedPlan.map(item => ({ ...baseDrills[item.index], time: item.time }));
 
       const listEl = document.getElementById('practice-menu-list');
       if (listEl) {
@@ -1437,7 +1411,6 @@
       navigator.clipboard?.writeText(JSON.stringify(rounds.slice(-5))); showToast('コピーしました');
     });
 
-    // 動画モード・診断プレビュー最低限の動作
     function updateAnalysisModeUI() {
       const isPutting = analysisMode === 'putting';
       document.querySelectorAll('.analysis-mode-btn').forEach(btn => {
