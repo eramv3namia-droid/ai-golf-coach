@@ -1695,7 +1695,7 @@
         vid.addEventListener('loadedmetadata', () => {
           const duration = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 2;
           const ratios = getPhaseRatios(frameCount);
-          const times = ratios.map(r => Math.min(Math.max(0.05, duration * r), Math.max(0.05, duration - 0.05)));
+          const baseTimes = ratios.map(r => Math.min(Math.max(0.05, duration * r), Math.max(0.05, duration - 0.05)));
 
           const maxSide = 768;
           const vw = vid.videoWidth || 640;
@@ -1708,43 +1708,170 @@
             canvas.width = Math.round((canvas.height * vw) / vh);
           }
 
-          let idx = 0;
-          const seekNext = () => {
-            if (idx >= times.length) {
-              const durText = `${duration.toFixed(1)}秒`;
-              cleanup();
-              resolve({ frames, durationText: durText, width: vw, height: vh });
-              return;
-            }
-            vid.currentTime = times[idx];
+          // パッティング時はインパクト候補前後（-8%〜+8%）をサンプリングしてフレーム差分が最大の瞬間を特定
+          const sampleCandidates = (analysisMode === 'putting' && frameCount === 4)
+            ? [-0.08, -0.04, 0, 0.04, 0.08].map(d =>
+                Math.min(Math.max(0.05, duration * (ratios[2] + d)), Math.max(0.05, duration - 0.05))
+              )
+            : [];
+
+          const candidateFrames = [];
+          const captureAtTime = (targetTime, onDone) => {
+            const handleSeeked = () => {
+              try {
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+                const base64 = dataUrl.split(',')[1] || '';
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                onDone({ base64, imgData, timeSec: targetTime });
+              } catch (e) {
+                onDone(null);
+              }
+            };
+            vid.addEventListener('seeked', handleSeeked, { once: true });
+            vid.currentTime = targetTime;
           };
 
-          vid.addEventListener('seeked', () => {
-            try {
-              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-              const base64 = dataUrl.split(',')[1] || '';
-              if (base64) {
-                frames.push({
-                  base64,
-                  mimeType: 'image/jpeg',
-                  timeSec: times[idx].toFixed(1),
-                  label: phaseLabels[idx] || `コマ ${idx + 1}`
-                });
-              }
-            } catch (e) {}
-            idx += 1;
-            seekNext();
-          });
+          const computeDiffScore = (a, b) => {
+            if (!a || !b || a.length !== b.length) return 0;
+            let sum = 0;
+            let count = 0;
+            for (let i = 0; i < a.length; i += 16) {
+              sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+              count += 3;
+            }
+            return count ? sum / count : 0;
+          };
 
-          seekNext();
+          const finalizeFourFrames = (impactTime, impactCandidates) => {
+            const times = [
+              baseTimes[0],
+              baseTimes[1],
+              impactTime,
+              Math.min(Math.max(impactTime + duration * 0.16, baseTimes[3]), Math.max(0.05, duration - 0.05))
+            ];
+            let idx = 0;
+            const seekNext = () => {
+              if (idx >= times.length) {
+                const durText = `${duration.toFixed(1)}秒`;
+                cleanup();
+                resolve({
+                  frames,
+                  impactCandidates,
+                  durationText: durText,
+                  width: vw,
+                  height: vh
+                });
+                return;
+              }
+              captureAtTime(times[idx], (snap) => {
+                if (snap && snap.base64) {
+                  frames.push({
+                    base64: snap.base64,
+                    mimeType: 'image/jpeg',
+                    timeSec: times[idx].toFixed(2),
+                    label: phaseLabels[idx] || `コマ ${idx + 1}`
+                  });
+                }
+                idx += 1;
+                seekNext();
+              });
+            };
+            seekNext();
+          };
+
+          if (!sampleCandidates.length) {
+            finalizeFourFrames(baseTimes[2], []);
+            return;
+          }
+
+          let cIdx = 0;
+          const collectCandidates = () => {
+            if (cIdx >= sampleCandidates.length) {
+              let bestIdx = Math.floor(candidateFrames.length / 2);
+              let bestScore = -1;
+              for (let i = 1; i < candidateFrames.length - 1; i++) {
+                const prev = candidateFrames[i - 1]?.imgData;
+                const curr = candidateFrames[i]?.imgData;
+                const next = candidateFrames[i + 1]?.imgData;
+                const score = computeDiffScore(prev, curr) + computeDiffScore(curr, next);
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestIdx = i;
+                }
+              }
+              const chosen = candidateFrames[bestIdx] || { timeSec: baseTimes[2] };
+              const extras = candidateFrames
+                .filter((_, i) => i !== bestIdx)
+                .map((c, i) => ({
+                  base64: c.base64,
+                  mimeType: 'image/jpeg',
+                  timeSec: c.timeSec.toFixed(2),
+                  label: `候補${i + 1}`
+                }));
+              finalizeFourFrames(chosen.timeSec, extras);
+              return;
+            }
+            captureAtTime(sampleCandidates[cIdx], (snap) => {
+              if (snap && snap.base64) candidateFrames.push(snap);
+              cIdx += 1;
+              collectCandidates();
+            });
+          };
+          collectCandidates();
         }, { once: true });
       });
     }
 
+    async function runSingleGeminiPass(model, parts, passIndex) {
+      const res = await fetchGeminiWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+        {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: passIndex === 0 ? 0.1 : 0.25
+          }
+        },
+        25000
+      );
+      if (!res.ok) {
+        throw new Error(`${model}: HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (!parsed || typeof parsed !== 'object') throw new Error('JSON形式が不正です');
+      return parsed;
+    }
+
+    function parseAngleSignedDeg(text) {
+      if (!text || typeof text !== 'string') return null;
+      const numMatch = text.match(/([+-]?\d+(?:\.\d+)?)\s*°/);
+      if (!numMatch) return null;
+      let val = Math.abs(parseFloat(numMatch[1]));
+      if (!Number.isFinite(val)) return null;
+      if (/左|クローズ|left|pull/i.test(text)) val = -val;
+      else if (/右|オープン|right|push/i.test(text)) val = val;
+      return val;
+    }
+
+    function formatSignedAngle(deg, kind) {
+      if (!Number.isFinite(deg)) return '進行方向に対し 0.0°（要確認）';
+      const abs = Math.abs(deg).toFixed(1);
+      if (Math.abs(deg) < 0.2) return '進行方向に対し スクエア 0.0°';
+      if (kind === 'face') {
+        return deg < 0
+          ? `進行方向に対し 左へ ${abs}°（クローズ）`
+          : `進行方向に対し 右へ ${abs}°（オープン）`;
+      }
+      return deg < 0 ? `進行方向に対し 左へ ${abs}°` : `進行方向に対し 右へ ${abs}°`;
+    }
+
     async function diagnoseVideoWithGemini(frames, meta) {
       const discovered = await discoverAvailableModels(geminiApiKey);
-      const models = discovered.length ? discovered : ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = discovered.length ? discovered : ['gemini-3-flash-preview', 'gemini-2.5-flash'];
       const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
       const concern = analysisMode === 'putting'
         ? (Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）')
@@ -1755,10 +1882,16 @@
       const note = (document.getElementById('swing-note')?.value || '').trim();
 
       const prompt = [
-        `あなたはプロのゴルフコーチです。撮影した動画から抽出した${frames.length}枚の連続フレーム（アドレス／テイクバック／インパクト／フォロー、長さ${meta.durationText}、${meta.width}x${meta.height}）を見て、${modeLabel}を行ってください。`,
+        `あなたはプロのパッティング／スイング計測エンジニアです。撮影した動画から抽出した${frames.length}枚の連続フレーム（アドレス／テイクバック／インパクト／フォロー、長さ${meta.durationText}、${meta.width}x${meta.height}）を精査し、${modeLabel}を行ってください。`,
         `条件: 悩み=${concern} / ${extraCond} / メモ=${note || 'なし'}`,
-        'ボールの進行方向（ターゲットライン）を 0° 基準として、左右の角度を推定してください。',
-        '必ず次のJSON形式のみで返してください: {"launchAngle":"進行方向に対し左へX.X° または 右へX.X° または スクエア 0.0°","faceAngle":"進行方向に対し左へX.X°（クローズ）または 右へX.X°（オープン）または スクエア 0.0°","summary":"動画から見えた動きの要点","cause":"想定される原因","drill":"最優先の改善ドリル","check":"次の撮影で確認すべきポイント"}'
+        '【重要計測ルール（0°基準の優先順位）】',
+        '1. 最優先：動画内にパッティングマットがあり、直線（センターライン・アライメント線・レール等）が引かれている場合は、その直線を 0.0° 基準軸（referenceAxis: "mat_line"）として採用し、カメラの傾きや画面枠の歪みを補正してください。',
+        '2. 次点：マットの直線が確認できない場合のみ、ボールの進行方向（ターゲットライン／想定ストローク線）を 0.0° 基準（referenceAxis: "ball_path"）としてください。',
+        '3. インパクト候補フレームが複数ある場合は、フェースとボールの接触が最も鮮明な秒数を impactTimeSec として選んでください。',
+        '4. 打ち出し方向（launchAngle）は、基準線（0.0°）に対するインパクト直後のボール移動ベクトル角度差（左=- / 右=+、0.1°刻み）を推定してください。',
+        '5. フェイスアングル（faceAngle）は、基準線（0.0°）に対するインパクト瞬間のリーディングエッジ／フェース面の傾き角度差（左クローズ=- / 右オープン=+、0.1°刻み）を推定してください。',
+        '6. 視認性が低い・ブレが大きい場合は confidence（"高"|"中"|"低"）を正直に下げ、根拠を述べてください。',
+        '必ず次のJSON形式のみで返してください: {"referenceAxis":"mat_line|ball_path","referenceNote":"マット直線基準の有無と補足","impactTimeSec":"X.XX","confidence":"高|中|低","launchAngle":"マット基準に対し 左へ X.X°","faceAngle":"マット基準に対し 右へ X.X°（オープン）","summary":"動画から見えた動きの要点","cause":"想定される原因","drill":"最優先の改善ドリル","check":"次の撮影で確認すべきポイント"}'
       ].join('\n');
 
       const parts = [{ text: prompt }];
@@ -1767,30 +1900,46 @@
         parts.push({ text: `フレーム${i + 1}（${phaseName} / ${f.timeSec}秒時点）` });
         parts.push({ inlineData: { mimeType: f.mimeType, data: f.base64 } });
       });
+      if (Array.isArray(meta.impactCandidates) && meta.impactCandidates.length) {
+        parts.push({ text: '以下はインパクト前後の追加候補フレームです。最も正確なインパクト瞬間を特定してください。' });
+        meta.impactCandidates.forEach((c) => {
+          parts.push({ text: `追加候補（${c.label} / ${c.timeSec}秒時点）` });
+          parts.push({ inlineData: { mimeType: c.mimeType, data: c.base64 } });
+        });
+      }
 
+      const passCount = analysisMode === 'putting' ? 2 : 1;
       let lastErr = '';
+
       for (const model of models.slice(0, 3)) {
         try {
-          const res = await fetchGeminiWithTimeout(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-            {
-              contents: [{ role: 'user', parts }],
-              generationConfig: { responseMimeType: 'application/json' }
-            },
-            25000
-          );
-          if (!res.ok) {
-            lastErr = `${model}: HTTP ${res.status}`;
-            if (res.status === 404 || res.status === 400) continue;
-            break;
+          const results = [];
+          for (let p = 0; p < passCount; p++) {
+            const r = await runSingleGeminiPass(model, parts, p);
+            results.push(r);
           }
-          const json = await res.json();
-          const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-          const parsed = JSON.parse(cleaned);
-          if (parsed && typeof parsed === 'object') {
-            return { ...parsed, model };
+          const primary = results[0];
+          const useMatAxis = primary?.referenceAxis === 'mat_line';
+          if (results.length > 1) {
+            const launches = results.map(r => parseAngleSignedDeg(r.launchAngle)).filter(v => v !== null);
+            const faces = results.map(r => parseAngleSignedDeg(r.faceAngle)).filter(v => v !== null);
+            if (launches.length) {
+              const avgL = launches.reduce((a, b) => a + b, 0) / launches.length;
+              primary.launchAngle = formatSignedAngle(avgL, 'launch').replace(
+                '進行方向に対し',
+                useMatAxis ? 'マット直線基準に対し' : '進行方向に対し'
+              );
+            }
+            if (faces.length) {
+              const avgF = faces.reduce((a, b) => a + b, 0) / faces.length;
+              primary.faceAngle = formatSignedAngle(avgF, 'face').replace(
+                '進行方向に対し',
+                useMatAxis ? 'マット直線基準に対し' : '進行方向に対し'
+              );
+            }
+            primary.summary = `${primary.summary || ''}（${results.length}回検証平均）`.trim();
           }
+          return { ...primary, model, passCount: results.length };
         } catch (e) {
           lastErr = formatFetchError(e);
         }
@@ -1810,14 +1959,23 @@
       }
       if (badgeEl) {
         const metaText = meta?.durationText ? `${meta.durationText}` : '動画解析';
-        badgeEl.textContent = data?.model ? `${metaText} / ${data.model}` : metaText;
+        const passNote = data?.passCount ? ` / ${data.passCount}回検証` : '';
+        const confNote = data?.confidence ? ` / 信頼度:${data.confidence}` : '';
+        const axisNote = data?.referenceAxis === 'mat_line' ? ' / 基準:マット直線' : '';
+        badgeEl.textContent = data?.model ? `${metaText} / ${data.model}${passNote}${confNote}${axisNote}` : `${metaText}${confNote}${axisNote}`;
       }
 
-      const launchAngleText = data.launchAngle || '進行方向に対し 0.0°（推定）';
-      const faceAngleText = data.faceAngle || '進行方向に対し 0.0°（推定）';
+      const isMatRef = data?.referenceAxis === 'mat_line';
+      const defaultAxisLabel = isMatRef ? 'マット直線基準に対し 0.0°（推定）' : '進行方向に対し 0.0°（推定）';
+      const launchAngleText = data.launchAngle || defaultAxisLabel;
+      const faceAngleText = data.faceAngle || defaultAxisLabel;
+      const impactNote = data.impactTimeSec ? `（推定インパクト: ${data.impactTimeSec}s）` : '';
+      const axisCaption = isMatRef
+        ? `パッティングマットの直線を0°基準に計測${data.referenceNote ? `（${data.referenceNote}）` : ''}`
+        : `ボール進行方向を0°基準に計測${data.referenceNote ? `（${data.referenceNote}）` : ''}`;
 
       const cardsData = [
-        { heading: '1. 動きの要点', body: data.summary || '動画フレームから軌道とフェース向きの変化を確認しました。' },
+        { heading: '1. 動きの要点', body: `${data.summary || '動画フレームから軌道とフェース向きの変化を確認しました。'} ${impactNote}`.trim() },
         { heading: '2. 想定される原因', body: data.cause || 'インパクト前後のフェース管理と軌道を見直しましょう。' },
         { heading: '3. 最優先ドリル・確認点', body: `${data.drill || ''} ${data.check ? `／ 次回確認: ${data.check}` : ''}`.trim() }
       ];
@@ -1832,15 +1990,17 @@
         <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 mb-1">
           <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/80 flex items-center justify-between gap-3">
             <div>
-              <p class="text-[11px] font-bold text-sky-800">打ち出し方向（進行方向比・左右角度）</p>
+              <p class="text-[11px] font-bold text-sky-800">打ち出し方向（左右角度）</p>
               <p class="text-base font-bold text-slate-900 mt-0.5">${launchAngleText}</p>
+              <p class="text-[10px] text-sky-700/90 mt-0.5">${axisCaption}</p>
             </div>
             <i class="fa-solid fa-compass text-sky-600 text-xl shrink-0"></i>
           </div>
           <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/80 flex items-center justify-between gap-3">
             <div>
-              <p class="text-[11px] font-bold text-emerald-800">フェイスアングル（進行方向比・左右角度）</p>
+              <p class="text-[11px] font-bold text-emerald-800">フェイスアングル（左右角度）</p>
               <p class="text-base font-bold text-slate-900 mt-0.5">${faceAngleText}</p>
+              <p class="text-[10px] text-emerald-700/90 mt-0.5">${axisCaption}</p>
             </div>
             <i class="fa-solid fa-golf-ball-tee text-emerald-600 text-xl shrink-0"></i>
           </div>
@@ -1886,14 +2046,16 @@
 
         freshBtn.disabled = true;
         statusEl?.classList.remove('hidden');
-        if (statusText) statusText.textContent = '撮影した動画から4コマ（アドレス・テイクバック・インパクト・フォロー）を抽出中...';
+        if (statusText) statusText.textContent = 'インパクト前後をスキャンして4コマを抽出中...';
 
         try {
-          const { frames, durationText, width, height } = await extractVideoFrames(srcUrl, 4);
-          const meta = { durationText, width, height };
+          const { frames, impactCandidates, durationText, width, height } = await extractVideoFrames(srcUrl, 4);
+          const meta = { durationText, width, height, impactCandidates };
 
           if (geminiApiKey && frames.length) {
-            if (statusText) statusText.textContent = 'Gemini AIで4コマ動画を診断中...';
+            if (statusText) statusText.textContent = analysisMode === 'putting'
+              ? 'Gemini AIでパッティング動画を2回検証中...'
+              : 'Gemini AIで4コマ動画を診断中...';
             try {
               const aiRes = await diagnoseVideoWithGemini(frames, meta);
               renderVideoDiagnosisReport(aiRes, meta, frames);
@@ -1922,6 +2084,7 @@
           renderVideoDiagnosisReport({
             launchAngle: angleEst.launchAngle,
             faceAngle: angleEst.faceAngle,
+            confidence: '低（オフライン推定）',
             summary: `動画（${aspectNote}）からアドレス・テイクバック・インパクト・フォローの4コマを抽出しました。`,
             cause: base.cards[0]?.body || '',
             drill: base.cards[1]?.body || '',
