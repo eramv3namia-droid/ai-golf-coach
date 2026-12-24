@@ -712,8 +712,45 @@
         }
         if (parsed.memo) document.getElementById('round-memo').value = parsed.memo;
 
-        statusEl.textContent = `自動入力完了！（${usedModel}）`;
-        showToast('スコアカードを読み取りました！');
+        // フォーム反映に加えて、主要項目が揃っていればラウンド記録にも自動保存・反映する
+        const parsedScore = Number(parsed.score);
+        const parsedPutts = Number(parsed.putts);
+        if (Number.isFinite(parsedScore) && parsedScore >= 50 && parsedScore <= 200 && Number.isFinite(parsedPutts) && parsedPutts >= 10 && parsedPutts <= 80) {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const dateVal = (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date))
+            ? parsed.date
+            : (document.getElementById('round-date').value || todayStr);
+          const courseVal = (parsed.course || document.getElementById('round-course').value || 'スコアカード読込ラウンド').trim();
+          const threePuttsVal = Number.isFinite(Number(parsed.threePutts)) ? parseInt(parsed.threePutts, 10) : (parseInt(document.getElementById('round-three-putts').value, 10) || 0);
+          const obVal = Number.isFinite(Number(parsed.ob)) ? parseInt(parsed.ob, 10) : (parseInt(document.getElementById('round-ob').value, 10) || 0);
+          const missVal = (parsed.miss && Array.from(document.getElementById('round-miss').options).some(o => o.value === parsed.miss))
+            ? parsed.miss
+            : document.getElementById('round-miss').value;
+          const memoVal = (parsed.memo || document.getElementById('round-memo').value || '').trim();
+
+          const newRound = {
+            id: 'round-' + Date.now(),
+            date: dateVal,
+            course: courseVal,
+            score: Math.round(parsedScore),
+            putts: Math.round(parsedPutts),
+            threePutts: threePuttsVal,
+            ob: obVal,
+            miss: missVal,
+            memo: memoVal
+          };
+
+          rounds.push(newRound);
+          rounds.sort((a, b) => new Date(a.date) - new Date(b.date));
+          saveRounds();
+          renderRounds();
+          renderPracticeMenu();
+          statusEl.textContent = `記録に自動反映完了！（${usedModel}）`;
+          showToast('スコアカードを読み取り、ラウンド記録に反映しました！');
+        } else {
+          statusEl.textContent = `フォームへ入力完了！（${usedModel}）`;
+          showToast('スコアカードを読み取りました。内容を確認して保存してください。');
+        }
       } catch (err) {
         statusEl.textContent = '読み取り失敗';
         errEl.textContent = `詳細: ${formatFetchError(err)}`;
@@ -771,8 +808,20 @@
       const c = document.getElementById('score-chart-container');
       const d = rounds.slice(-10);
       const max = Math.max(...d.map(x => x.score)) + 3, min = Math.min(...d.map(x => x.score)) - 3, rng = Math.max(max - min, 8);
-      const pts = d.map((x, i) => `${d.length === 1 ? 260 : 36 + (i / (d.length - 1)) * 448},${24 + ((max - x.score) / rng) * 102}`).join(' ');
-      c.innerHTML = `<svg viewBox="0 0 520 150" class="w-full h-full"><polyline fill="none" stroke="#166534" stroke-width="3" points="${pts}" /></svg>`;
+      const coords = d.map((x, i) => {
+        const px = d.length === 1 ? 260 : 48 + (i / (d.length - 1)) * 424;
+        const py = 24 + ((max - x.score) / rng) * 86;
+        return { px, py, date: x.date, score: x.score };
+      });
+      const pts = coords.map(p => `${p.px},${p.py}`).join(' ');
+      const circles = coords.map(p => `<circle cx="${p.px}" cy="${p.py}" r="3.5" fill="#166534" /><text x="${p.px}" y="${Math.max(12, p.py - 7)}" text-anchor="middle" font-size="9" fill="#14532d" font-weight="bold">${p.score}</text>`).join('');
+      const labels = coords.map((p, i) => {
+        const showLabel = coords.length <= 5 || i === 0 || i === coords.length - 1 || i % 2 === 0;
+        if (!showLabel) return '';
+        const ymd = /^\d{4}-\d{2}-\d{2}$/.test(p.date || '') ? p.date : String(p.date || '');
+        return `<text x="${p.px}" y="142" text-anchor="middle" font-size="8.5" fill="#475569">${ymd}</text>`;
+      }).join('');
+      c.innerHTML = `<svg viewBox="0 0 520 154" class="w-full h-full"><line x1="36" y1="122" x2="496" y2="122" stroke="#cbd5e1" stroke-width="1" /><polyline fill="none" stroke="#166534" stroke-width="3" points="${pts}" />${circles}${labels}</svg>`;
     }
     function renderPracticeMenu() {
       const topMiss = getMissStats() || 'スライス';
