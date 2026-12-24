@@ -2199,7 +2199,14 @@
       document.getElementById('video-filename').textContent = filename;
       document.getElementById('video-preview-container').classList.remove('hidden');
       document.getElementById('putting-guide-overlay')?.classList.toggle('hidden', analysisMode !== 'putting');
-      showToast('録画が完了しました。プレビューで確認できます。');
+      showToast('録画が完了しました。そのままAI診断を開始します...');
+
+      setTimeout(() => {
+        const diagBtn = document.getElementById('diagnose-btn');
+        if (diagBtn && !diagBtn.disabled) {
+          diagBtn.click();
+        }
+      }, 300);
     }
 
     function beginMediaRecording(durationSec) {
