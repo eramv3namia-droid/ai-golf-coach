@@ -482,6 +482,7 @@
     let storageMode = 'localStorage';
     let selectedStatsYear = 'all';
     let selectedCompanionYear = 'all';
+    let showAllCompanions = false;
 
     const SAMPLE_ROUNDS = [
       { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 52, backScore: 50, frontPutts: 19, backPutts: 19, score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
@@ -921,6 +922,7 @@
     });
     document.getElementById('companion-year-select').addEventListener('change', (e) => {
       selectedCompanionYear = e.target.value;
+      showAllCompanions = false;
       renderCompanionStats();
     });
 
@@ -1015,7 +1017,11 @@
         return;
       }
 
-      container.innerHTML = list.map(item => {
+      const limit = 5;
+      const hasMore = list.length > limit;
+      const visibleList = (hasMore && !showAllCompanions) ? list.slice(0, limit) : list;
+
+      const rowsHtml = visibleList.map(item => {
         const hasRecord = (item.wins + item.losses + item.draws) > 0;
         const recordText = hasRecord ? `${item.wins}勝 ${item.losses}敗 ${item.draws}分` : 'スコア未記録';
         return `
@@ -1031,6 +1037,23 @@
         </div>
       `;
       }).join('');
+
+      const toggleBtnHtml = hasMore ? `
+        <button type="button" id="toggle-companions-btn" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+          <i class="fa-solid ${showAllCompanions ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+          <span>${showAllCompanions ? '上位5人のみに折りたたむ' : `残り${list.length - limit}人を表示する`}</span>
+        </button>
+      ` : '';
+
+      container.innerHTML = rowsHtml + toggleBtnHtml;
+
+      const toggleBtn = document.getElementById('toggle-companions-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+          showAllCompanions = !showAllCompanions;
+          renderCompanionStats();
+        });
+      }
     }
 
     function computeBestRecords(sourceRounds) {
