@@ -381,6 +381,7 @@
                 <label class="space-y-1">
                   <span class="block text-[10px] font-semibold text-slate-600">ズレ量（ボール個数）</span>
                   <select id="corr-ball-count" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-semibold">
+                    <option value="0">ズレなし（0個）</option>
                     <option value="0.5">0.5個分</option>
                     <option value="1.0" selected>1.0個分</option>
                     <option value="1.5">1.5個分</option>
@@ -392,6 +393,7 @@
                 <label class="space-y-1">
                   <span class="block text-[10px] font-semibold text-slate-600">ズレ方向（左右）</span>
                   <select id="corr-launch-side" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-semibold">
+                    <option value="none">ズレなし / 0°</option>
                     <option value="left" selected>左（-°）</option>
                     <option value="right">右（+°）</option>
                   </select>
@@ -726,26 +728,19 @@
       return Number(Math.max(-15, Math.min(15, calibrated)).toFixed(1));
     }
 
-    function computeLaunchOffsetCmAt50cm(angleDeg) {
-      const rad = (Number(angleDeg) * Math.PI) / 180;
-      const cm = 50 * Math.tan(rad);
-      const mm = cm * 10;
-      const balls = mm / OFFICIAL_BALL_DIAMETER_MM;
-      const sign = cm > 0 ? '右へ' : (cm < 0 ? '左へ' : '');
-      const ballsLabel = balls === 0 ? '0.00球' : `${balls > 0 ? '+' : ''}${balls.toFixed(2)}球`;
-      return {
-        cm: Number(cm.toFixed(1)),
-        mm: Math.round(mm),
-        balls: Number(balls.toFixed(2)),
-        label: cm === 0
-          ? '線路上（±0.0cm / 0mm / 0.00球）'
-          : `${sign}${Math.abs(cm).toFixed(1)}cm（${mm > 0 ? '+' : ''}${Math.round(mm)}mm / ${ballsLabel}）`
-      };
-    }
-
-    // 学習用：50cm地点でのボール個数＆左右から角度を算出
+    // 学習用：50cm地点でのボール個数＆左右から角度を算出（0個 / none は 0.0°）
     function computeAngleFromBallOffset50cm(ballCount, side) {
-      const count = Math.max(0.5, Math.min(3.0, Number(ballCount) || 1.0));
+      const rawCount = Number(ballCount);
+      const count = Number.isFinite(rawCount) ? Math.max(0, Math.min(3.0, rawCount)) : 0;
+      if (count === 0 || side === 'none') {
+        return {
+          ballCount: 0,
+          side: 'none',
+          offsetMm: 0,
+          offsetCm: 0,
+          angleDeg: 0.0
+        };
+      }
       const sign = side === 'right' ? 1 : -1;
       const offsetMm = count * OFFICIAL_BALL_DIAMETER_MM * sign;
       const angleDeg = (Math.atan2(offsetMm, LAUNCH_DISTANCE_MM) * 180) / Math.PI;
@@ -765,8 +760,10 @@
     }
 
     function updateCorrectionPreview() {
-      const ballCount = Number(document.getElementById('corr-ball-count')?.value) || 1.0;
-      const side = document.getElementById('corr-launch-side')?.value || 'left';
+      const ballCountEl = document.getElementById('corr-ball-count');
+      const sideEl = document.getElementById('corr-launch-side');
+      const ballCount = Number(ballCountEl?.value ?? 0);
+      const side = sideEl?.value || 'none';
       const calc = computeAngleFromBallOffset50cm(ballCount, side);
       const cal = getCalibrationSettings();
       const faceDeg = computeFaceAngleFromChoice(selectedFaceChoice, cal.offsetDeg);
@@ -775,9 +772,14 @@
       const detailEl = document.getElementById('corr-calc-detail');
       const facePreview = document.getElementById('corr-face-preview');
 
-      if (anglePreview) anglePreview.textContent = `計算角: ${formatSignedAngle(calc.angleDeg)}`;
-      if (detailEl) {
-        detailEl.textContent = `横ズレ: ${calc.offsetMm > 0 ? '+' : ''}${calc.offsetMm}mm（${calc.offsetCm}cm / ${side === 'right' ? '右' : '左'}${calc.ballCount.toFixed(1)}球） / atan2(${calc.offsetMm}, 500)`;
+      if (calc.side === 'none' || calc.ballCount === 0) {
+        if (anglePreview) anglePreview.textContent = '計算角: 0.0°（ストレート / ズレなし）';
+        if (detailEl) detailEl.textContent = '横ズレ: 0.0mm（0.0cm / ズレなし 0個） / atan2(0, 500)';
+      } else {
+        if (anglePreview) anglePreview.textContent = `計算角: ${formatSignedAngle(calc.angleDeg)}`;
+        if (detailEl) {
+          detailEl.textContent = `横ズレ: ${calc.offsetMm > 0 ? '+' : ''}${calc.offsetMm}mm（${calc.offsetCm}cm / ${calc.side === 'right' ? '右' : '左'}${calc.ballCount.toFixed(1)}球） / atan2(${calc.offsetMm}, 500)`;
+        }
       }
       if (facePreview) {
         const faceLabel = selectedFaceChoice === 'right' ? '右' : (selectedFaceChoice === 'square' ? 'スクエア' : '左');
@@ -1283,38 +1285,35 @@
         const concern = Array.from(selectedConcerns)[0] || 'スライス';
         const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
         lastDiagnosisSnapshot = { mode: 'swing', travelDirection: 'auto', faceDeg: 0, launchDeg: 0 };
-        renderDiagnosisCards([
-          { label: '原因・所見', heading: `${club} × ${concern} プレビュー診断`, body: `抽出した${frames.length}コマ（${ratios.join('% / ')}%）を確認。${note ? `メモ: ${note}` : 'APIキー設定で画像付きAI解析が有効になります。'}` },
-          { label: '最優先ドリル', heading: `${concern}修正ハーフスイング`, body: '腰から腰までの振り幅でクラブパスとフェース面の向きを揃えましょう。' },
-          { label: '次回確認ポイント', heading: '始動とフィニッシュ', body: '切り返しでの突っ込みを防ぎ、左足体重でバランスよく振り抜きます。' }
-        ], false);
+    document.getElementById('corr-ball-count').addEventListener('change', (e) => {
+      const val = Number(e.target.value);
+      const sideEl = document.getElementById('corr-launch-side');
+      if (sideEl) {
+        if (val === 0) {
+          sideEl.value = 'none';
+        } else if (sideEl.value === 'none') {
+          sideEl.value = 'left';
+        }
       }
-      statusEl.classList.add('hidden');
-      updateFeedbackLearningUI();
-      showToast('診断レポートを表示しました');
-    }
-    document.getElementById('diagnose-btn').addEventListener('click', runDiagnosis);
-
-    // フェイスアングル3択ボタン制御
-    document.querySelectorAll('.corr-face-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedFaceChoice = btn.dataset.faceChoice || 'square';
-        document.querySelectorAll('.corr-face-btn').forEach(b => {
-          const active = b.dataset.faceChoice === selectedFaceChoice;
-          b.className = active
-            ? 'corr-face-btn py-2 px-2 rounded-lg border border-golf-700 bg-golf-700 text-white font-bold text-xs'
-            : 'corr-face-btn py-2 px-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-xs';
-        });
-        updateCorrectionPreview();
-      });
+      updateCorrectionPreview();
     });
-    document.getElementById('corr-ball-count').addEventListener('change', updateCorrectionPreview);
-    document.getElementById('corr-launch-side').addEventListener('change', updateCorrectionPreview);
+    document.getElementById('corr-launch-side').addEventListener('change', (e) => {
+      const side = e.target.value;
+      const countEl = document.getElementById('corr-ball-count');
+      if (countEl) {
+        if (side === 'none') {
+          countEl.value = '0';
+        } else if (Number(countEl.value) === 0) {
+          countEl.value = '0.5';
+        }
+      }
+      updateCorrectionPreview();
+    });
 
     // 修正・学習フィードバック保存
     document.getElementById('save-diag-correction-btn').addEventListener('click', () => {
-      const ballCount = Number(document.getElementById('corr-ball-count')?.value) || 1.0;
-      const side = document.getElementById('corr-launch-side')?.value || 'left';
+      const ballCount = Number(document.getElementById('corr-ball-count')?.value ?? 0);
+      const side = document.getElementById('corr-launch-side')?.value || 'none';
       const calcLaunch = computeAngleFromBallOffset50cm(ballCount, side);
       const cal = getCalibrationSettings();
       const actualFaceDeg = computeFaceAngleFromChoice(selectedFaceChoice, cal.offsetDeg);
@@ -1345,8 +1344,11 @@
       saveDiagFeedback();
       updateFeedbackLearningUI();
       const faceLabel = selectedFaceChoice === 'right' ? '右' : (selectedFaceChoice === 'square' ? 'スクエア' : '左');
+      const launchLabel = calcLaunch.side === 'none'
+        ? 'ズレなし0個(0.0°)'
+        : `${calcLaunch.side === 'right' ? '右' : '左'}${calcLaunch.ballCount.toFixed(1)}球(${formatSignedAngle(calcLaunch.angleDeg)})`;
       if (statusMsg) {
-        statusMsg.textContent = `学習保存完了：50cm ${side === 'right' ? '右' : '左'}${ballCount.toFixed(1)}球(${formatSignedAngle(calcLaunch.angleDeg)}) / フェイス${faceLabel}(${formatSignedAngle(actualFaceDeg)}) / 差分 ${formatSignedAngle(launchOffsetDeg)}`;
+        statusMsg.textContent = `学習保存完了：50cm ${launchLabel} / フェイス${faceLabel}(${formatSignedAngle(actualFaceDeg)}) / 差分 ${formatSignedAngle(launchOffsetDeg)}`;
       }
       document.getElementById('corr-note').value = '';
       showToast('修正を保存して次回診断のキャリブレーションに学習させました');
