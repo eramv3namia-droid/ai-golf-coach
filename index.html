@@ -605,10 +605,35 @@
     function saveDiagFeedback() { return safeWriteStorage(STORAGE_KEY_DIAG_FEEDBACK, JSON.stringify(diagFeedbackLog)); }
     function saveApiKey(inputId = 'gemini-api-key-input') {
       const keyInput = document.getElementById(inputId);
-      geminiApiKey = (keyInput?.value || '').trim();
-      if (geminiApiKey) { safeWriteStorage(STORAGE_KEY_API_KEY, geminiApiKey); showToast('Gemini APIキーを保存しました'); }
-      else { safeRemoveStorage(STORAGE_KEY_API_KEY); showToast('APIキーをクリアしました'); }
+      const raw = (keyInput?.value ?? '').trim();
+      const fallbackInput = document.getElementById(inputId === 'gemini-api-key-input' ? 'swing-gemini-api-key-input' : 'gemini-api-key-input');
+      geminiApiKey = raw || (fallbackInput?.value ?? '').trim();
+      if (geminiApiKey) {
+        safeWriteStorage(STORAGE_KEY_API_KEY, geminiApiKey);
+        showToast('Gemini APIキーを保存しました');
+      } else {
+        safeRemoveStorage(STORAGE_KEY_API_KEY);
+        showToast('APIキーをクリアしました');
+      }
       syncApiKeyUI();
+    }
+    function getEffectiveApiKey() {
+      if (geminiApiKey) return geminiApiKey;
+      const stored = (safeReadStorage(STORAGE_KEY_API_KEY) || '').trim();
+      if (stored) {
+        geminiApiKey = stored;
+        syncApiKeyUI();
+        return geminiApiKey;
+      }
+      const swingVal = (document.getElementById('swing-gemini-api-key-input')?.value || '').trim();
+      const roundVal = (document.getElementById('gemini-api-key-input')?.value || '').trim();
+      const found = swingVal || roundVal;
+      if (found) {
+        geminiApiKey = found;
+        safeWriteStorage(STORAGE_KEY_API_KEY, found);
+        syncApiKeyUI();
+      }
+      return geminiApiKey;
     }
     function saveRounds() { return safeWriteStorage(STORAGE_KEY_ROUNDS, JSON.stringify(rounds)); }
     function saveChecks() { return safeWriteStorage(STORAGE_KEY_CHECKS, JSON.stringify(checkedDrills)); }
@@ -1901,9 +1926,36 @@
       const recentFeedback = diagFeedbackLog
         .filter(f => f.mode === analysisMode)
         .slice(-5);
+      const computeFeedbackBias = (items) => {
+        if (!items.length) return { launchOffsetDeg: 0, faceOffsetDeg: 0, summary: '学習データなし' };
+        const dirToDeg = (label) => {
+          if (!label) return 0;
+          if (label.includes('左')) return -1.5;
+          if (label.includes('右')) return 1.5;
+          return 0;
+        };
+        let lSum = 0, fSum = 0;
+        items.forEach(item => {
+          const aiL = parseAngleSignedDeg(item.aiLaunch) ?? 0;
+          const actL = dirToDeg(item.actualLaunch);
+          const aiF = parseAngleSignedDeg(item.aiFace) ?? 0;
+          const actF = dirToDeg(item.actualFace);
+          lSum += (actL - aiL) * 0.35;
+          fSum += (actF - aiF) * 0.35;
+        });
+        const launchOffsetDeg = Number((lSum / items.length).toFixed(1));
+        const faceOffsetDeg = Number((fSum / items.length).toFixed(1));
+        return {
+          launchOffsetDeg,
+          faceOffsetDeg,
+          summary: `打出し補正 ${launchOffsetDeg >= 0 ? '+' : ''}${launchOffsetDeg}° / フェース補正 ${faceOffsetDeg >= 0 ? '+' : ''}${faceOffsetDeg}°`
+        };
+      };
+      const feedbackBias = computeFeedbackBias(recentFeedback);
       const feedbackContext = recentFeedback.length
         ? [
             '【過去のユーザー補正履歴（重要：同じ傾向のズレを補正すること）】',
+            `算出された補正バイアス: ${feedbackBias.summary}`,
             ...recentFeedback.map((f, i) =>
               `補正${i + 1}: AI判定(打出し=${f.aiLaunch || '不明'}, フェース=${f.aiFace || '不明'}) → 実際は(打出し=${f.actualLaunch || '不明'}, フェース=${f.actualFace || '不明'})${f.memo ? ` / メモ:${f.memo}` : ''}`
             )
@@ -1954,22 +2006,22 @@
             const launches = results.map(r => parseAngleSignedDeg(r.launchAngle)).filter(v => v !== null);
             const faces = results.map(r => parseAngleSignedDeg(r.faceAngle)).filter(v => v !== null);
             if (launches.length) {
-              const avgL = launches.reduce((a, b) => a + b, 0) / launches.length;
+              const avgL = launches.reduce((a, b) => a + b, 0) / launches.length + feedbackBias.launchOffsetDeg;
               primary.launchAngle = formatSignedAngle(avgL, 'launch').replace(
                 '進行方向に対し',
                 useMatAxis ? 'マット直線基準に対し' : '進行方向に対し'
               );
             }
             if (faces.length) {
-              const avgF = faces.reduce((a, b) => a + b, 0) / faces.length;
+              const avgF = faces.reduce((a, b) => a + b, 0) / faces.length + feedbackBias.faceOffsetDeg;
               primary.faceAngle = formatSignedAngle(avgF, 'face').replace(
                 '進行方向に対し',
                 useMatAxis ? 'マット直線基準に対し' : '進行方向に対し'
               );
             }
-            primary.summary = `${primary.summary || ''}（${results.length}回検証平均）`.trim();
+            primary.summary = `${primary.summary || ''}（${results.length}回検証平均${recentFeedback.length ? `・${feedbackBias.summary}` : ''}）`.trim();
           }
-          return { ...primary, model, passCount: results.length };
+          return { ...primary, model, passCount: results.length, feedbackAppliedCount: recentFeedback.length, feedbackSummary: feedbackBias.summary };
         } catch (e) {
           lastErr = formatFetchError(e);
         }
@@ -2057,11 +2109,12 @@
         date: new Date().toISOString().slice(0, 10)
       };
       const fbCount = diagFeedbackLog.filter(f => f.mode === analysisMode).length;
+      const appliedText = data?.feedbackAppliedCount ? `（今回反映: ${data.feedbackAppliedCount}件 / ${data.feedbackSummary || ''}）` : '';
       const feedbackHtml = `
         <div class="md:col-span-3 mt-1 p-4 rounded-xl border border-amber-200 bg-amber-50/70 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-              <i class="fa-solid fa-graduation-cap text-amber-600"></i>AIの判定が実際と違う場合は修正して学習させる
+              <i class="fa-solid fa-graduation-cap text-amber-600"></i>AIの判定が実際と違う場合は修正して学習させる${appliedText}
             </h4>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">学習済: ${fbCount}件</span>
           </div>
@@ -2141,8 +2194,9 @@
         try {
           const { frames, impactCandidates, durationText, width, height } = await extractVideoFrames(srcUrl, 4);
           const meta = { durationText, width, height, impactCandidates };
+          const activeKey = getEffectiveApiKey();
 
-          if (geminiApiKey && frames.length) {
+          if (activeKey && frames.length) {
             if (statusText) statusText.textContent = analysisMode === 'putting'
               ? 'Gemini AIでパッティング動画を2回検証中...'
               : 'Gemini AIで4コマ動画を診断中...';
