@@ -557,26 +557,58 @@
       saveApiKey();
       const errEl = document.getElementById('scorecard-error');
       const statusEl = document.getElementById('scorecard-status');
+      const testBtn = document.getElementById('test-api-btn');
       errEl.classList.add('hidden');
       if (!geminiApiKey) { showToast('APIキーを入力してください', true); return; }
+
+      testBtn.disabled = true;
+      testBtn.textContent = 'モデル確認・接続テスト中...';
       try {
-        const res = await fetchGeminiWithTimeout(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-          { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] },
-          10000
-        );
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+        const discovered = await discoverAvailableModels(geminiApiKey);
+        const preferred = ['gemini-3-flash-preview', 'gemini-2.5-flash-preview', 'gemini-2.0-flash'];
+        const candidates = [
+          ...discovered.filter(m => m.includes('flash')),
+          ...preferred
+        ].filter((v, i, a) => a.indexOf(v) === i);
+
+        let lastError = '';
+        let connectedModel = '';
+
+        for (const model of candidates.slice(0, 5)) {
+          try {
+            const res = await fetchGeminiWithTimeout(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+              { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] },
+              12000
+            );
+            if (!res.ok) {
+              const txt = await res.text().catch(() => '');
+              lastError = `${model} -> HTTP ${res.status}: ${txt.slice(0, 120)}`;
+              if (res.status === 404 || res.status === 400) continue;
+              break;
+            }
+            connectedModel = model;
+            break;
+          } catch (e) {
+            lastError = `${model} -> ${formatFetchError(e)}`;
+          }
         }
-        statusEl.textContent = 'API接続テスト成功！';
+
+        if (!connectedModel) {
+          throw new Error(lastError || '利用可能なGeminiモデルが見つかりませんでした');
+        }
+
+        statusEl.textContent = `API接続テスト成功！（${connectedModel}）`;
         document.getElementById('scorecard-preview-area').classList.remove('hidden');
-        showToast('Gemini APIに接続できました！');
+        showToast(`Gemini API（${connectedModel}）に接続できました！`);
       } catch (err) {
         const detail = formatFetchError(err);
         errEl.textContent = `接続テスト失敗: ${detail}`;
         errEl.classList.remove('hidden');
         showToast('接続テストに失敗しました', true);
+      } finally {
+        testBtn.disabled = false;
+        testBtn.textContent = 'API接続テストを実行';
       }
     });
 
