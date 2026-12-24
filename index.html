@@ -1287,19 +1287,141 @@
     }
     function renderPracticeMenu() {
       const topMiss = getMissStats() || 'スライス';
-      document.getElementById('practice-analysis-summary').textContent = `最多ミス: ${topMiss}`;
-      const drills = [
-        { id: 'd1', time: 15, title: `${topMiss}対策ドリル`, desc: 'ハーフスイングで再現性を確認' },
-        { id: 'd2', time: 15, title: 'アプローチ・パター調整', desc: '距離感を合わせる' }
+      const recent = rounds.slice(-3);
+      const avgPutts = recent.length
+        ? (recent.reduce((s, r) => s + (Number(r.putts) || 0), 0) / recent.length).toFixed(1)
+        : '--';
+      const avgOb = recent.length
+        ? (recent.reduce((s, r) => s + (Number(r.ob) || 0), 0) / recent.length).toFixed(1)
+        : '--';
+
+      const summaryEl = document.getElementById('practice-analysis-summary');
+      if (summaryEl) {
+        summaryEl.textContent = `直近${recent.length}R分析：最多ミス「${topMiss}」 / 平均パット ${avgPutts} / 平均OB ${avgOb}（${selectedDuration}分プラン）`;
+      }
+
+      // 選択中の練習時間（30 / 60 / 90分）に応じてボタンの見た目を同期
+      document.querySelectorAll('.duration-btn').forEach(btn => {
+        const active = Number(btn.dataset.duration) === selectedDuration;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-golf-800', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      // ミス傾向・OB・パットに応じたドリル群を組み立て
+      const baseDrills = [
+        {
+          id: `miss-${topMiss}`,
+          time: 20,
+          tag: 'ミス対策',
+          title: `${topMiss}改善ハーフスイング`,
+          desc: '腰から腰までの振り幅でフェース向きと入射角を安定させる'
+        },
+        {
+          id: 'putting-distance',
+          time: 15,
+          tag: 'パット',
+          title: '1.5m＆3m 距離感ラダー練習',
+          desc: '3パットを減らすため、カップをオーバーさせるタッチを揃える'
+        },
+        {
+          id: 'ob-management',
+          time: 15,
+          tag: 'コース管理',
+          title: 'ティーショット方向固定ドリル',
+          desc: 'マン振りせず8割スイングでフェアウェイ幅に収めるルーティン化'
+        },
+        {
+          id: 'approach-wedge',
+          time: 20,
+          tag: 'アプローチ',
+          title: '50yd以内 打ち分け練習',
+          desc: 'キャリー基準を3種類作り、ザックリ・トップを防ぐ'
+        },
+        {
+          id: 'finishing-routine',
+          time: 20,
+          tag: '仕上げ',
+          title: 'プレショットルーティン通し練習',
+          desc: '後方確認→素振り→アドレス→打球まで毎回同じリズムで打つ'
+        }
       ];
-      document.getElementById('practice-menu-list').innerHTML = drills.map(d => `
-        <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 cursor-pointer">
-          <input type="checkbox" class="drill-checkbox mt-1 w-5 h-5 accent-golf-700" data-id="${d.id}" ${checkedDrills[d.id] ? 'checked' : ''}>
-          <div><div class="drill-title font-bold text-sm">${d.title} (${d.time}分)</div><p class="text-xs text-slate-600">${d.desc}</p></div>
-        </label>
-      `).join('');
-      document.querySelectorAll('.drill-checkbox').forEach(cb => cb.addEventListener('change', e => { checkedDrills[e.target.dataset.id] = e.target.checked; saveChecks(); }));
+
+      // 選択時間に合わせてドリル数と各メニューの配分時間を調整（合計が30 / 60 / 90分に一致）
+      const planTemplates = {
+        30: [
+          { index: 0, time: 18 },
+          { index: 1, time: 12 }
+        ],
+        60: [
+          { index: 0, time: 20 },
+          { index: 1, time: 15 },
+          { index: 2, time: 15 },
+          { index: 3, time: 10 }
+        ],
+        90: [
+          { index: 0, time: 25 },
+          { index: 1, time: 20 },
+          { index: 2, time: 15 },
+          { index: 3, time: 15 },
+          { index: 4, time: 15 }
+        ]
+      };
+      const selectedPlan = planTemplates[selectedDuration] || planTemplates[60];
+      const drills = selectedPlan.map(item => ({
+        ...baseDrills[item.index],
+        time: item.time
+      }));
+
+      const listEl = document.getElementById('practice-menu-list');
+      if (listEl) {
+        listEl.innerHTML = drills.map(d => `
+          <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-golf-300 bg-slate-50/60 cursor-pointer transition-colors">
+            <input type="checkbox" class="drill-checkbox mt-1 w-5 h-5 accent-golf-700" data-id="${d.id}" ${checkedDrills[d.id] ? 'checked' : ''}>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-golf-100 text-golf-800">${d.tag}</span>
+                <span class="drill-title font-bold text-sm text-slate-800">${d.title} (${d.time}分)</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">${d.desc}</p>
+            </div>
+          </label>
+        `).join('');
+
+        listEl.querySelectorAll('.drill-checkbox').forEach(cb => {
+          cb.addEventListener('change', e => {
+            checkedDrills[e.target.dataset.id] = e.target.checked;
+            saveChecks();
+            updatePracticeProgress(drills);
+          });
+        });
+      }
+
+      updatePracticeProgress(drills);
     }
+
+    function updatePracticeProgress(drills) {
+      const total = drills.length;
+      const done = drills.filter(d => Boolean(checkedDrills[d.id])).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      const textEl = document.getElementById('practice-progress-text');
+      const barEl = document.getElementById('practice-progress-bar');
+      if (textEl) textEl.textContent = `${done} / ${total} 完了`;
+      if (barEl) barEl.style.width = `${pct}%`;
+    }
+
+    document.querySelectorAll('.duration-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.duration);
+        if (Number.isFinite(mins)) {
+          selectedDuration = mins;
+          renderPracticeMenu();
+        }
+      });
+    });
+
     document.getElementById('export-json-btn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ rounds, checkedDrills }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'golf-backup.json'; a.click();
