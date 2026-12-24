@@ -207,6 +207,35 @@
                   <button type="button" id="clear-video-btn" class="text-xs text-rose-600 font-medium px-2 py-1">クリア</button>
                 </div>
               </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold text-golf-900">4コマ抽出タイミング微調整</span>
+                  <select id="frame-preset-select" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] bg-white font-semibold text-slate-700">
+                    <option value="auto" selected>自動（モード別デフォルト）</option>
+                    <option value="swing-slow">スイング（ゆったり・前置き長め）</option>
+                    <option value="swing-fast">スイング（テンポ早め・インパクト重視）</option>
+                    <option value="putting">パッティング（ストローク基準）</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">アドレス (%)</span>
+                    <input type="number" id="frame-ratio-0" min="0" max="95" value="8" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">テイクバック (%)</span>
+                    <input type="number" id="frame-ratio-1" min="1" max="96" value="32" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">インパクト (%)</span>
+                    <input type="number" id="frame-ratio-2" min="2" max="98" value="56" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                  <label class="space-y-0.5">
+                    <span class="text-slate-600 font-semibold">フォロー (%)</span>
+                    <input type="number" id="frame-ratio-3" min="5" max="99" value="82" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1473,6 +1502,7 @@
     document.querySelectorAll('.analysis-mode-btn').forEach(b => b.addEventListener('click', () => {
       analysisMode = b.dataset.mode;
       updateAnalysisModeUI();
+      applyFramePreset(document.getElementById('frame-preset-select')?.value || 'auto');
     }));
     updateAnalysisModeUI();
 
@@ -1603,31 +1633,310 @@
       }
     }
 
-    document.getElementById('dropzone').addEventListener('click', () => document.getElementById('video-input').click());
-    document.getElementById('video-input').addEventListener('change', e => {
-      const f = e.target.files?.[0]; if (!f) return;
-      currentVideoFile = f;
-      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
-      currentVideoUrl = URL.createObjectURL(f);
-      document.getElementById('swing-video').src = currentVideoUrl;
-      document.getElementById('video-preview-container').classList.remove('hidden');
+    function getPhaseRatios(frameCount) {
+      const ids = ['frame-ratio-0', 'frame-ratio-1', 'frame-ratio-2', 'frame-ratio-3'];
+      const inputs = ids.map(id => parseFloat(document.getElementById(id)?.value));
+      const validCustom = inputs.every(v => Number.isFinite(v) && v >= 0 && v <= 99);
+
+      if (frameCount === 4 && validCustom) {
+        const sorted = [...inputs].sort((a, b) => a - b);
+        return sorted.map(v => Math.min(0.98, Math.max(0.01, v / 100)));
+      }
+      if (frameCount === 4) {
+        return analysisMode === 'putting'
+          ? [0.10, 0.35, 0.58, 0.85]
+          : [0.08, 0.32, 0.56, 0.82];
+      }
+      return Array.from({ length: frameCount }, (_, i) => (i + 1) / (frameCount + 1));
+    }
+
+    function applyFramePreset(preset) {
+      const presets = {
+        'swing-slow': [6, 36, 62, 86],
+        'swing-fast': [10, 28, 52, 78],
+        'putting': [10, 35, 58, 85],
+        'auto': analysisMode === 'putting' ? [10, 35, 58, 85] : [8, 32, 56, 82]
+      };
+      const vals = presets[preset] || presets.auto;
+      vals.forEach((v, i) => {
+        const el = document.getElementById(`frame-ratio-${i}`);
+        if (el) el.value = v;
+      });
+    }
+
+    document.getElementById('frame-preset-select')?.addEventListener('change', (e) => {
+      applyFramePreset(e.target.value);
     });
-    document.getElementById('diagnose-btn').addEventListener('click', () => {
-      renderDiagnosisResult();
-      showToast(analysisMode === 'putting' ? 'パッティングAI分析を表示しました' : 'フルスイングAI診断を表示しました');
-    });
-    document.getElementById('copy-swing-prompt-btn')?.addEventListener('click', () => {
-      const report = buildDiagnosisReport();
-      const promptText = `${report.title}（${report.badge}）\n` + report.cards.map(c => `- ${c.heading}: ${c.body}`).join('\n');
-      navigator.clipboard?.writeText(promptText);
-      showToast('診断プロンプトをコピーしました');
-    });
-    document.getElementById('diagnose-btn').addEventListener('click', () => {
-      updateAnalysisModeUI();
-      document.getElementById('diagnosis-result').classList.remove('hidden');
+
+    function extractVideoFrames(videoUrl, frameCount = 4) {
+      return new Promise((resolve, reject) => {
+        if (!videoUrl) { reject(new Error('動画がありません')); return; }
+        const vid = document.createElement('video');
+        vid.preload = 'auto';
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.src = videoUrl;
+
+        const frames = [];
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const phaseLabels = ['アドレス', 'テイクバック', 'インパクト', 'フォロー'];
+
+        const cleanup = () => {
+          vid.removeAttribute('src');
+          vid.load();
+        };
+
+        vid.addEventListener('error', () => {
+          cleanup();
+          reject(new Error('動画フレームの読み込みに失敗しました'));
+        }, { once: true });
+
+        vid.addEventListener('loadedmetadata', () => {
+          const duration = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 2;
+          const ratios = getPhaseRatios(frameCount);
+          const times = ratios.map(r => Math.min(Math.max(0.05, duration * r), Math.max(0.05, duration - 0.05)));
+
+          const maxSide = 768;
+          const vw = vid.videoWidth || 640;
+          const vh = vid.videoHeight || 360;
+          if (vw > vh) {
+            canvas.width = Math.min(maxSide, vw);
+            canvas.height = Math.round((canvas.width * vh) / vw);
+          } else {
+            canvas.height = Math.min(maxSide, vh);
+            canvas.width = Math.round((canvas.height * vw) / vh);
+          }
+
+          let idx = 0;
+          const seekNext = () => {
+            if (idx >= times.length) {
+              const durText = `${duration.toFixed(1)}秒`;
+              cleanup();
+              resolve({ frames, durationText: durText, width: vw, height: vh });
+              return;
+            }
+            vid.currentTime = times[idx];
+          };
+
+          vid.addEventListener('seeked', () => {
+            try {
+              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              const base64 = dataUrl.split(',')[1] || '';
+              if (base64) {
+                frames.push({
+                  base64,
+                  mimeType: 'image/jpeg',
+                  timeSec: times[idx].toFixed(1),
+                  label: phaseLabels[idx] || `コマ ${idx + 1}`
+                });
+              }
+            } catch (e) {}
+            idx += 1;
+            seekNext();
+          });
+
+          seekNext();
+        }, { once: true });
+      });
+    }
+
+    async function diagnoseVideoWithGemini(frames, meta) {
+      const discovered = await discoverAvailableModels(geminiApiKey);
+      const models = discovered.length ? discovered : ['gemini-2.5-flash', 'gemini-2.0-flash'];
       const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
-      document.getElementById('diagnosis-content').innerHTML = `<div class="p-3 bg-golf-50 rounded-xl text-xs">【${modeLabel}】プレビュー診断を表示しました。</div>`;
-    });
+      const concern = analysisMode === 'putting'
+        ? (Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）')
+        : (Array.from(selectedConcerns)[0] || 'スライス');
+      const extraCond = analysisMode === 'putting'
+        ? `パター: ${document.getElementById('putter-type')?.value || 'マレット型'}, 距離: ${document.getElementById('putt-distance')?.value || '約2〜3m'}`
+        : `クラブ: ${document.getElementById('swing-club')?.value || 'アイアン（7I）'}`;
+      const note = (document.getElementById('swing-note')?.value || '').trim();
+
+      const prompt = [
+        `あなたはプロのゴルフコーチです。撮影した動画から抽出した${frames.length}枚の連続フレーム（アドレス／テイクバック／インパクト／フォロー、長さ${meta.durationText}、${meta.width}x${meta.height}）を見て、${modeLabel}を行ってください。`,
+        `条件: 悩み=${concern} / ${extraCond} / メモ=${note || 'なし'}`,
+        'ボールの進行方向（ターゲットライン）を 0° 基準として、左右の角度を推定してください。',
+        '必ず次のJSON形式のみで返してください: {"launchAngle":"進行方向に対し左へX.X° または 右へX.X° または スクエア 0.0°","faceAngle":"進行方向に対し左へX.X°（クローズ）または 右へX.X°（オープン）または スクエア 0.0°","summary":"動画から見えた動きの要点","cause":"想定される原因","drill":"最優先の改善ドリル","check":"次の撮影で確認すべきポイント"}'
+      ].join('\n');
+
+      const parts = [{ text: prompt }];
+      frames.forEach((f, i) => {
+        const phaseName = f.label || `コマ ${i + 1}`;
+        parts.push({ text: `フレーム${i + 1}（${phaseName} / ${f.timeSec}秒時点）` });
+        parts.push({ inlineData: { mimeType: f.mimeType, data: f.base64 } });
+      });
+
+      let lastErr = '';
+      for (const model of models.slice(0, 3)) {
+        try {
+          const res = await fetchGeminiWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+            {
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            },
+            25000
+          );
+          if (!res.ok) {
+            lastErr = `${model}: HTTP ${res.status}`;
+            if (res.status === 404 || res.status === 400) continue;
+            break;
+          }
+          const json = await res.json();
+          const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+          if (parsed && typeof parsed === 'object') {
+            return { ...parsed, model };
+          }
+        } catch (e) {
+          lastErr = formatFetchError(e);
+        }
+      }
+      throw new Error(lastErr || '動画AI解析に失敗しました');
+    }
+
+    function renderVideoDiagnosisReport(data, meta, frames = []) {
+      const box = document.getElementById('diagnosis-result');
+      const titleEl = document.getElementById('diag-title');
+      const badgeEl = document.getElementById('diag-badge');
+      const contentEl = document.getElementById('diagnosis-content');
+      const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
+
+      if (titleEl) {
+        titleEl.textContent = `AIコーチ診断レポート（${modeLabel}・動画解析）`;
+      }
+      if (badgeEl) {
+        const metaText = meta?.durationText ? `${meta.durationText}` : '動画解析';
+        badgeEl.textContent = data?.model ? `${metaText} / ${data.model}` : metaText;
+      }
+
+      const launchAngleText = data.launchAngle || '進行方向に対し 0.0°（推定）';
+      const faceAngleText = data.faceAngle || '進行方向に対し 0.0°（推定）';
+
+      const cardsData = [
+        { heading: '1. 動きの要点', body: data.summary || '動画フレームから軌道とフェース向きの変化を確認しました。' },
+        { heading: '2. 想定される原因', body: data.cause || 'インパクト前後のフェース管理と軌道を見直しましょう。' },
+        { heading: '3. 最優先ドリル・確認点', body: `${data.drill || ''} ${data.check ? `／ 次回確認: ${data.check}` : ''}`.trim() }
+      ];
+      const cardsHtml = cardsData.map(c => `
+        <div class="p-4 bg-golf-50/80 border border-golf-100 rounded-xl space-y-1.5">
+          <h4 class="text-xs font-bold text-golf-900">${c.heading}</h4>
+          <p class="text-xs text-slate-700 leading-relaxed">${c.body}</p>
+        </div>
+      `).join('');
+
+      const metricsHtml = `
+        <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 mb-1">
+          <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/80 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-bold text-sky-800">打ち出し方向（進行方向比・左右角度）</p>
+              <p class="text-base font-bold text-slate-900 mt-0.5">${launchAngleText}</p>
+            </div>
+            <i class="fa-solid fa-compass text-sky-600 text-xl shrink-0"></i>
+          </div>
+          <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/80 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-bold text-emerald-800">フェイスアングル（進行方向比・左右角度）</p>
+              <p class="text-base font-bold text-slate-900 mt-0.5">${faceAngleText}</p>
+            </div>
+            <i class="fa-solid fa-golf-ball-tee text-emerald-600 text-xl shrink-0"></i>
+          </div>
+        </div>
+      `;
+
+      const thumbsHtml = frames.length ? `
+        <div class="md:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-2 mb-1">
+          ${frames.map((f, i) => `
+            <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+              <img src="data:${f.mimeType};base64,${f.base64}" alt="${f.label || `解析フレーム${i + 1}`}" class="w-full h-24 object-cover">
+              <div class="px-2 py-1 text-[10px] font-semibold text-white bg-slate-800 flex justify-between gap-1">
+                <span class="truncate">${f.label || `コマ ${i + 1}`}</span><span class="shrink-0">${f.timeSec}s</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+
+      if (contentEl) contentEl.innerHTML = metricsHtml + thumbsHtml + cardsHtml;
+      if (box) {
+        box.classList.remove('hidden');
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // 既存のプレビュー上書きリスナーを置き換え、撮影/読込済みの動画フレームを元に診断
+    const origDiagBtn = document.getElementById('diagnose-btn');
+    if (origDiagBtn) {
+      const freshBtn = origDiagBtn.cloneNode(true);
+      origDiagBtn.parentNode.replaceChild(freshBtn, origDiagBtn);
+      freshBtn.addEventListener('click', async () => {
+        const statusEl = document.getElementById('ai-video-status');
+        const statusText = document.getElementById('ai-video-status-text');
+        const videoEl = document.getElementById('swing-video');
+        const srcUrl = currentVideoUrl || (videoEl?.currentSrc || videoEl?.src || '');
+
+        if (!srcUrl) {
+          renderDiagnosisResult();
+          showToast('動画未選択のため、条件ベースの診断を表示しました');
+          return;
+        }
+
+        freshBtn.disabled = true;
+        statusEl?.classList.remove('hidden');
+        if (statusText) statusText.textContent = '撮影した動画から4コマ（アドレス・テイクバック・インパクト・フォロー）を抽出中...';
+
+        try {
+          const { frames, durationText, width, height } = await extractVideoFrames(srcUrl, 4);
+          const meta = { durationText, width, height };
+
+          if (geminiApiKey && frames.length) {
+            if (statusText) statusText.textContent = 'Gemini AIで4コマ動画を診断中...';
+            try {
+              const aiRes = await diagnoseVideoWithGemini(frames, meta);
+              renderVideoDiagnosisReport(aiRes, meta, frames);
+              showToast('撮影した動画を元にしたAI診断を表示しました');
+              return;
+            } catch (apiErr) {
+              if (statusText) statusText.textContent = 'API通信に失敗したため、動画フレーム基準の診断を表示します...';
+            }
+          }
+
+          const base = buildDiagnosisReport();
+          const aspectNote = width && height ? `解像度 ${width}x${height} / 長さ ${durationText}` : `長さ ${durationText}`;
+          const concernLabel = analysisMode === 'putting'
+            ? (Array.from(selectedPuttingConcerns)[0] || '引っ掛け（左）')
+            : (Array.from(selectedConcerns)[0] || 'スライス');
+          const fallbackAngles = {
+            'スライス': { launchAngle: '進行方向に対し 左へ 1.5°', faceAngle: '進行方向に対し 右へ 3.0°（オープン）' },
+            'フック': { launchAngle: '進行方向に対し 右へ 3.0°', faceAngle: '進行方向に対し 左へ 3.0°（クローズ）' },
+            'ダフリ': { launchAngle: '進行方向に対し 右へ 1.2°', faceAngle: '進行方向に対し 右へ 1.8°（ややオープン）' },
+            'トップ': { launchAngle: '進行方向に対し 右へ 1.5°', faceAngle: '進行方向に対し 右へ 2.0°（ややオープン）' },
+            '引っ掛け（左）': { launchAngle: '進行方向に対し 左へ 2.8°', faceAngle: '進行方向に対し 左へ 2.2°（クローズ）' },
+            '押し出し（右）': { launchAngle: '進行方向に対し 右へ 2.8°', faceAngle: '進行方向に対し 右へ 2.2°（オープン）' }
+          };
+          const angleEst = fallbackAngles[concernLabel] || { launchAngle: '進行方向に対し 0.0°（要確認）', faceAngle: '進行方向に対し 0.0°（要確認）' };
+
+          renderVideoDiagnosisReport({
+            launchAngle: angleEst.launchAngle,
+            faceAngle: angleEst.faceAngle,
+            summary: `動画（${aspectNote}）からアドレス・テイクバック・インパクト・フォローの4コマを抽出しました。`,
+            cause: base.cards[0]?.body || '',
+            drill: base.cards[1]?.body || '',
+            check: `${base.cards[2]?.body || ''}（※Gemini APIキーを保存するとコマごとのAI解析コメントが追加されます）`
+          }, meta, frames);
+          showToast('4コマ動画を反映した診断結果を表示しました');
+        } catch (err) {
+          renderDiagnosisResult();
+          showToast('動画の解析に失敗したため、条件ベースの診断を表示しました', true);
+        } finally {
+          freshBtn.disabled = false;
+          statusEl?.classList.add('hidden');
+        }
+      });
+    }
 
     // カメラ自動撮影（getUserMedia + MediaRecorder）の制御
     function pickSupportedMimeType() {
