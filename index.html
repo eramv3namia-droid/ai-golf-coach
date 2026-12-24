@@ -799,51 +799,8 @@
         if (toCleanStr(parsed.companions)) document.getElementById('round-companions').value = toCleanStr(parsed.companions);
         if (toCleanStr(parsed.memo)) document.getElementById('round-memo').value = toCleanStr(parsed.memo);
 
-        // フォーム反映に加えて、主要項目が揃っていればラウンド記録にも自動保存・反映する
-        if (computedTotalScore !== null && computedTotalScore >= 50 && computedTotalScore <= 200 && computedTotalPutts !== null && computedTotalPutts >= 10 && computedTotalPutts <= 80) {
-          const todayStr = new Date().toISOString().slice(0, 10);
-          const dateVal = document.getElementById('round-date').value || todayStr;
-          const frontCourseVal = toCleanStr(parsed.frontCourse) || document.getElementById('round-front-course').value.trim();
-          const backCourseVal = toCleanStr(parsed.backCourse) || document.getElementById('round-back-course').value.trim();
-          const courseVal = (toCleanStr(parsed.course) || document.getElementById('round-course').value || [frontCourseVal, backCourseVal].filter(Boolean).join(' / ') || 'スコアカード読込ラウンド').trim();
-          const threePuttsVal = threePuttsNum !== null ? threePuttsNum : (parseInt(document.getElementById('round-three-putts').value, 10) || 0);
-          const obVal = obNum !== null ? obNum : (parseInt(document.getElementById('round-ob').value, 10) || 0);
-          const missVal = (missStr && Array.from(document.getElementById('round-miss').options).some(o => o.value === missStr))
-            ? missStr
-            : document.getElementById('round-miss').value;
-          const companionsVal = (toCleanStr(parsed.companions) || document.getElementById('round-companions').value || '').trim();
-          const memoVal = (toCleanStr(parsed.memo) || document.getElementById('round-memo').value || '').trim();
-
-          const newRound = {
-            id: 'round-' + Date.now(),
-            date: dateVal,
-            course: courseVal,
-            frontCourse: frontCourseVal,
-            backCourse: backCourseVal,
-            frontScore: frontScoreNum,
-            backScore: backScoreNum,
-            frontPutts: frontPuttsNum,
-            backPutts: backPuttsNum,
-            score: computedTotalScore,
-            putts: computedTotalPutts,
-            threePutts: threePuttsVal,
-            ob: obVal,
-            miss: missVal,
-            companions: companionsVal,
-            memo: memoVal
-          };
-
-          rounds.push(newRound);
-          rounds.sort((a, b) => new Date(a.date) - new Date(b.date));
-          saveRounds();
-          renderRounds();
-          renderPracticeMenu();
-          statusEl.textContent = `記録に自動反映完了！（${usedModel}）`;
-          showToast('スコアカードを読み取り、ラウンド記録に反映しました！');
-        } else {
-          statusEl.textContent = `読み取り完了（${usedModel}）— フォームを確認して保存してください`;
-          showToast('スコアカードを読み取りました。内容を確認して保存してください。');
-        }
+        statusEl.textContent = `読み取り完了（${usedModel}）— 内容を確認・編集して「記録を保存する」を押してください`;
+        showToast('スコアカードをフォームに反映しました。ミスやメモを編集して保存してください。');
       } catch (err) {
         const detail = formatFetchError(err);
         statusEl.textContent = '読み取り失敗';
