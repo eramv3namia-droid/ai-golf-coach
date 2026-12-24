@@ -269,6 +269,25 @@
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80"><p class="text-xs font-semibold text-slate-500 mb-1">最多のミス傾向</p><p class="text-lg sm:text-xl font-bold text-rose-600 truncate" id="stat-top-miss">--</p></div>
       </div>
 
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="stats-year-select" class="text-xs font-bold text-slate-600">集計年（平均スコア・平均パット）:</label>
+          <select id="stats-year-select" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white text-slate-800">
+            <option value="all">全期間</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div class="bg-golf-50 border border-golf-200/80 rounded-xl px-3 py-1.5">
+            <span class="text-slate-500 font-semibold">ベストスコア:</span>
+            <span id="stat-best-score" class="font-bold text-golf-900 ml-1">--</span>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-1.5">
+            <span class="text-slate-500 font-semibold">ハーフベスト:</span>
+            <span id="stat-half-best" class="font-bold text-emerald-900 ml-1">--</span>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 space-y-5">
           <div class="bg-gradient-to-br from-golf-900 to-golf-800 rounded-2xl shadow-sm p-5 text-white">
@@ -323,7 +342,29 @@
             <form id="round-form" class="space-y-3">
               <div class="grid grid-cols-2 gap-3">
                 <input type="date" id="round-date" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <input type="text" id="round-course" placeholder="コース名" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <input type="text" id="round-course" placeholder="コース名（全体・代表）" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                <div class="space-y-2">
+                  <p class="text-[11px] font-bold text-golf-800">前半（OUT / 1〜9H）</p>
+                  <input type="text" id="round-front-course" placeholder="前半コース名（例: OUT / 東コース）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="round-front-score" min="20" max="110" placeholder="前半スコア" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                    <input type="number" id="round-front-putts" min="5" max="45" placeholder="前半パット" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <p class="text-[11px] font-bold text-golf-800">後半（IN / 10〜18H）</p>
+                  <input type="text" id="round-back-course" placeholder="後半コース名（例: IN / 西コース）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="number" id="round-back-score" min="20" max="110" placeholder="後半スコア" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                    <input type="number" id="round-back-putts" min="5" max="45" placeholder="後半パット" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <input type="number" id="round-score" min="50" max="200" placeholder="合計スコア (例: 98)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <input type="number" id="round-putts" min="10" max="80" placeholder="合計パット (例: 36)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <input type="number" id="round-score" min="50" max="200" placeholder="スコア (例: 98)" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
@@ -416,11 +457,12 @@
     let currentVideoFile = null;
     let currentVideoUrl = null;
     let storageMode = 'localStorage';
+    let selectedStatsYear = 'all';
 
     const SAMPLE_ROUNDS = [
-      { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
-      { id: 'sample-2', date: '2026-11-03', course: 'レイクサイドGC', score: 97, putts: 35, threePutts: 2, ob: 2, miss: 'スライス', memo: 'アイアン安定。' },
-      { id: 'sample-3', date: '2026-11-24', course: 'サニーバレーCC', score: 94, putts: 34, threePutts: 1, ob: 1, miss: 'アプローチのザックリ', memo: 'ベスト更新。' }
+      { id: 'sample-1', date: '2026-10-12', course: 'グリーンヒルズCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 52, backScore: 50, frontPutts: 19, backPutts: 19, score: 102, putts: 38, threePutts: 3, ob: 3, miss: 'スライス', memo: 'OBが3回。' },
+      { id: 'sample-2', date: '2026-11-03', course: 'レイクサイドGC', frontCourse: '東コース', backCourse: '西コース', frontScore: 48, backScore: 49, frontPutts: 17, backPutts: 18, score: 97, putts: 35, threePutts: 2, ob: 2, miss: 'スライス', memo: 'アイアン安定。' },
+      { id: 'sample-3', date: '2026-11-24', course: 'サニーバレーCC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 46, backScore: 48, frontPutts: 16, backPutts: 18, score: 94, putts: 34, threePutts: 1, ob: 1, miss: 'アプローチのザックリ', memo: 'ベスト更新。' }
     ];
 
     function safeReadStorage(key) {
@@ -651,7 +693,7 @@
           contents: [{
             role: 'user',
             parts: [
-              { text: 'このゴルフスコアカードから date(YYYY-MM-DD), course, score, putts, threePutts, ob, miss, memo をJSONで抽出してください。' },
+              { text: 'このゴルフスコアカードから date(YYYY-MM-DD), course, frontCourse(前半コース名), backCourse(後半コース名), frontScore(前半スコア), backScore(後半スコア), frontPutts(前半パット), backPutts(後半パット), score(合計スコア), putts(合計パット), threePutts, ob, miss, memo をJSONで抽出してください。' },
               { inlineData: { mimeType, data: base64 } }
             ]
           }],
@@ -700,10 +742,28 @@
 
         if (!parsed) throw new Error(lastErrDetail || '解析結果を取得できませんでした');
 
+        const frontScoreNum = parsed.frontScore != null ? Number(parsed.frontScore) : null;
+        const backScoreNum = parsed.backScore != null ? Number(parsed.backScore) : null;
+        const frontPuttsNum = parsed.frontPutts != null ? Number(parsed.frontPutts) : null;
+        const backPuttsNum = parsed.backPutts != null ? Number(parsed.backPutts) : null;
+
+        const computedTotalScore = (Number.isFinite(frontScoreNum) && Number.isFinite(backScoreNum))
+          ? frontScoreNum + backScoreNum
+          : (parsed.score != null ? Number(parsed.score) : null);
+        const computedTotalPutts = (Number.isFinite(frontPuttsNum) && Number.isFinite(backPuttsNum))
+          ? frontPuttsNum + backPuttsNum
+          : (parsed.putts != null ? Number(parsed.putts) : null);
+
         if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) document.getElementById('round-date').value = parsed.date;
         if (parsed.course) document.getElementById('round-course').value = parsed.course;
-        if (parsed.score != null) document.getElementById('round-score').value = parsed.score;
-        if (parsed.putts != null) document.getElementById('round-putts').value = parsed.putts;
+        if (parsed.frontCourse) document.getElementById('round-front-course').value = parsed.frontCourse;
+        if (parsed.backCourse) document.getElementById('round-back-course').value = parsed.backCourse;
+        if (Number.isFinite(frontScoreNum)) document.getElementById('round-front-score').value = frontScoreNum;
+        if (Number.isFinite(backScoreNum)) document.getElementById('round-back-score').value = backScoreNum;
+        if (Number.isFinite(frontPuttsNum)) document.getElementById('round-front-putts').value = frontPuttsNum;
+        if (Number.isFinite(backPuttsNum)) document.getElementById('round-back-putts').value = backPuttsNum;
+        if (Number.isFinite(computedTotalScore)) document.getElementById('round-score').value = computedTotalScore;
+        if (Number.isFinite(computedTotalPutts)) document.getElementById('round-putts').value = computedTotalPutts;
         if (parsed.threePutts != null) document.getElementById('round-three-putts').value = parsed.threePutts;
         if (parsed.ob != null) document.getElementById('round-ob').value = parsed.ob;
         if (parsed.miss) {
@@ -713,14 +773,16 @@
         if (parsed.memo) document.getElementById('round-memo').value = parsed.memo;
 
         // フォーム反映に加えて、主要項目が揃っていればラウンド記録にも自動保存・反映する
-        const parsedScore = Number(parsed.score);
-        const parsedPutts = Number(parsed.putts);
+        const parsedScore = Number(computedTotalScore);
+        const parsedPutts = Number(computedTotalPutts);
         if (Number.isFinite(parsedScore) && parsedScore >= 50 && parsedScore <= 200 && Number.isFinite(parsedPutts) && parsedPutts >= 10 && parsedPutts <= 80) {
           const todayStr = new Date().toISOString().slice(0, 10);
           const dateVal = (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date))
             ? parsed.date
             : (document.getElementById('round-date').value || todayStr);
-          const courseVal = (parsed.course || document.getElementById('round-course').value || 'スコアカード読込ラウンド').trim();
+          const frontCourseVal = (parsed.frontCourse || document.getElementById('round-front-course').value || '').trim();
+          const backCourseVal = (parsed.backCourse || document.getElementById('round-back-course').value || '').trim();
+          const courseVal = (parsed.course || document.getElementById('round-course').value || [frontCourseVal, backCourseVal].filter(Boolean).join(' / ') || 'スコアカード読込ラウンド').trim();
           const threePuttsVal = Number.isFinite(Number(parsed.threePutts)) ? parseInt(parsed.threePutts, 10) : (parseInt(document.getElementById('round-three-putts').value, 10) || 0);
           const obVal = Number.isFinite(Number(parsed.ob)) ? parseInt(parsed.ob, 10) : (parseInt(document.getElementById('round-ob').value, 10) || 0);
           const missVal = (parsed.miss && Array.from(document.getElementById('round-miss').options).some(o => o.value === parsed.miss))
@@ -732,6 +794,12 @@
             id: 'round-' + Date.now(),
             date: dateVal,
             course: courseVal,
+            frontCourse: frontCourseVal,
+            backCourse: backCourseVal,
+            frontScore: Number.isFinite(frontScoreNum) ? Math.round(frontScoreNum) : null,
+            backScore: Number.isFinite(backScoreNum) ? Math.round(backScoreNum) : null,
+            frontPutts: Number.isFinite(frontPuttsNum) ? Math.round(frontPuttsNum) : null,
+            backPutts: Number.isFinite(backPuttsNum) ? Math.round(backPuttsNum) : null,
             score: Math.round(parsedScore),
             putts: Math.round(parsedPutts),
             threePutts: threePuttsVal,
@@ -748,30 +816,63 @@
           statusEl.textContent = `記録に自動反映完了！（${usedModel}）`;
           showToast('スコアカードを読み取り、ラウンド記録に反映しました！');
         } else {
-          statusEl.textContent = `フォームへ入力完了！（${usedModel}）`;
+          statusEl.textContent = `読み取り完了（${usedModel}）— フォームを確認して保存してください`;
           showToast('スコアカードを読み取りました。内容を確認して保存してください。');
         }
       } catch (err) {
+        const detail = formatFetchError(err);
         statusEl.textContent = '読み取り失敗';
-        errEl.textContent = `詳細: ${formatFetchError(err)}`;
+        errEl.textContent = `詳細: ${detail}`;
         errEl.classList.remove('hidden');
-        showToast('読み取りに失敗しました', true);
+        showToast('スコアカードの読み取りに失敗しました', true);
       } finally {
         document.getElementById('scorecard-loading').classList.add('hidden');
         document.getElementById('scorecard-upload-prompt').classList.remove('hidden');
       }
     }
 
+    // 前半・後半入力から合計を自動補完
+    function syncHalfTotals() {
+      const fScore = parseInt(document.getElementById('round-front-score').value, 10);
+      const bScore = parseInt(document.getElementById('round-back-score').value, 10);
+      if (Number.isFinite(fScore) && Number.isFinite(bScore)) {
+        document.getElementById('round-score').value = fScore + bScore;
+      }
+      const fPutts = parseInt(document.getElementById('round-front-putts').value, 10);
+      const bPutts = parseInt(document.getElementById('round-back-putts').value, 10);
+      if (Number.isFinite(fPutts) && Number.isFinite(bPutts)) {
+        document.getElementById('round-putts').value = fPutts + bPutts;
+      }
+    }
+    ['round-front-score', 'round-back-score', 'round-front-putts', 'round-back-putts'].forEach(id => {
+      document.getElementById(id).addEventListener('input', syncHalfTotals);
+    });
+
     // フォーム・履歴・練習メニュー初期化
     document.getElementById('round-date').valueAsDate = new Date();
     document.getElementById('round-form').addEventListener('submit', (e) => {
       e.preventDefault();
+      const frontCourse = document.getElementById('round-front-course').value.trim();
+      const backCourse = document.getElementById('round-back-course').value.trim();
+      const frontScoreRaw = parseInt(document.getElementById('round-front-score').value, 10);
+      const backScoreRaw = parseInt(document.getElementById('round-back-score').value, 10);
+      const frontPuttsRaw = parseInt(document.getElementById('round-front-putts').value, 10);
+      const backPuttsRaw = parseInt(document.getElementById('round-back-putts').value, 10);
+      const scoreVal = parseInt(document.getElementById('round-score').value, 10);
+      const puttsVal = parseInt(document.getElementById('round-putts').value, 10);
+
       rounds.push({
         id: 'round-' + Date.now(),
         date: document.getElementById('round-date').value,
         course: document.getElementById('round-course').value.trim(),
-        score: parseInt(document.getElementById('round-score').value, 10),
-        putts: parseInt(document.getElementById('round-putts').value, 10),
+        frontCourse,
+        backCourse,
+        frontScore: Number.isFinite(frontScoreRaw) ? frontScoreRaw : null,
+        backScore: Number.isFinite(backScoreRaw) ? backScoreRaw : null,
+        frontPutts: Number.isFinite(frontPuttsRaw) ? frontPuttsRaw : null,
+        backPutts: Number.isFinite(backPuttsRaw) ? backPuttsRaw : null,
+        score: (Number.isFinite(frontScoreRaw) && Number.isFinite(backScoreRaw)) ? (frontScoreRaw + backScoreRaw) : scoreVal,
+        putts: (Number.isFinite(frontPuttsRaw) && Number.isFinite(backPuttsRaw)) ? (frontPuttsRaw + backPuttsRaw) : puttsVal,
         threePutts: parseInt(document.getElementById('round-three-putts').value, 10) || 0,
         ob: parseInt(document.getElementById('round-ob').value, 10) || 0,
         miss: document.getElementById('round-miss').value,
@@ -787,40 +888,136 @@
       const counts = {}; rounds.forEach(r => { counts[r.miss] = (counts[r.miss] || 0) + 1; });
       return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
     }
+    function updateYearSelectOptions() {
+      const select = document.getElementById('stats-year-select');
+      if (!select) return;
+      const years = Array.from(new Set(
+        rounds
+          .map(r => (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) ? r.date.slice(0, 4) : null)
+          .filter(Boolean)
+      )).sort((a, b) => b.localeCompare(a));
+
+      if (selectedStatsYear !== 'all' && !years.includes(selectedStatsYear)) {
+        selectedStatsYear = 'all';
+      }
+      select.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
+      select.value = selectedStatsYear;
+    }
+    document.getElementById('stats-year-select').addEventListener('change', (e) => {
+      selectedStatsYear = e.target.value;
+      renderRounds();
+    });
+
+    function computeBestRecords(sourceRounds) {
+      let bestRound = null;
+      let halfBest = null;
+
+      sourceRounds.forEach(r => {
+        if (Number.isFinite(r.score)) {
+          if (!bestRound || r.score < bestRound.score) {
+            bestRound = { score: r.score, date: r.date, course: r.course };
+          }
+        }
+        const candidates = [];
+        if (Number.isFinite(r.frontScore)) {
+          candidates.push({ score: r.frontScore, date: r.date, halfLabel: '前半', course: r.frontCourse || r.course });
+        }
+        if (Number.isFinite(r.backScore)) {
+          candidates.push({ score: r.backScore, date: r.date, halfLabel: '後半', course: r.backCourse || r.course });
+        }
+        candidates.forEach(c => {
+          if (!halfBest || c.score < halfBest.score) {
+            halfBest = c;
+          }
+        });
+      });
+
+      return { bestRound, halfBest };
+    }
+
     function renderRounds() {
+      updateYearSelectOptions();
       const listEl = document.getElementById('round-list');
       document.getElementById('round-count').textContent = rounds.length;
       if (!rounds.length) {
         ['stat-avg-score','stat-avg-putt','stat-avg-ob','stat-top-miss'].forEach(id => document.getElementById(id).textContent = '--');
+        document.getElementById('stat-best-score').textContent = '--';
+        document.getElementById('stat-half-best').textContent = '--';
         listEl.innerHTML = ''; return;
       }
-      document.getElementById('stat-avg-score').textContent = (rounds.reduce((s, r) => s + r.score, 0) / rounds.length).toFixed(1);
-      document.getElementById('stat-avg-putt').textContent = (rounds.reduce((s, r) => s + r.putts, 0) / rounds.length).toFixed(1);
-      document.getElementById('stat-avg-ob').textContent = (rounds.reduce((s, r) => s + r.ob, 0) / rounds.length).toFixed(1);
+
+      const filteredRounds = selectedStatsYear === 'all'
+        ? rounds
+        : rounds.filter(r => r.date && r.date.startsWith(selectedStatsYear + '-'));
+      const statsTarget = filteredRounds.length ? filteredRounds : rounds;
+
+      document.getElementById('stat-avg-score').textContent = (statsTarget.reduce((s, r) => s + r.score, 0) / statsTarget.length).toFixed(1);
+      document.getElementById('stat-avg-putt').textContent = (statsTarget.reduce((s, r) => s + r.putts, 0) / statsTarget.length).toFixed(1);
+      document.getElementById('stat-avg-ob').textContent = (statsTarget.reduce((s, r) => s + r.ob, 0) / statsTarget.length).toFixed(1);
       document.getElementById('stat-top-miss').textContent = getMissStats();
-      listEl.innerHTML = [...rounds].reverse().map(r => `
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between">
-          <div><span class="font-bold text-golf-900 text-lg mr-2">${r.score}</span><span class="font-bold text-sm">${r.course}</span> <span class="text-xs text-slate-400">${r.date}</span>
-          <div class="text-xs text-slate-600 mt-1">パット: ${r.putts} / OB: ${r.ob} / ミス: ${r.miss}</div></div>
-          <button type="button" onclick="deleteRound('${r.id}')" class="text-slate-400 hover:text-rose-600 p-2"><i class="fa-solid fa-trash-can"></i></button>
+
+      const { bestRound, halfBest } = computeBestRecords(rounds);
+      document.getElementById('stat-best-score').textContent = bestRound
+        ? `${bestRound.score}（${bestRound.date}）`
+        : '--';
+      document.getElementById('stat-half-best').textContent = halfBest
+        ? `${halfBest.score}（${halfBest.date}・${halfBest.halfLabel}）`
+        : '--';
+
+      listEl.innerHTML = [...rounds].reverse().map(r => {
+        const frontInfo = (r.frontCourse || Number.isFinite(r.frontScore))
+          ? `前半: ${r.frontCourse ? r.frontCourse + ' ' : ''}${Number.isFinite(r.frontScore) ? r.frontScore + '打' : '-'}${Number.isFinite(r.frontPutts) ? `(${r.frontPutts}P)` : ''}`
+          : '';
+        const backInfo = (r.backCourse || Number.isFinite(r.backScore))
+          ? `後半: ${r.backCourse ? r.backCourse + ' ' : ''}${Number.isFinite(r.backScore) ? r.backScore + '打' : '-'}${Number.isFinite(r.backPutts) ? `(${r.backPutts}P)` : ''}`
+          : '';
+        const halfLine = [frontInfo, backInfo].filter(Boolean).join(' / ');
+        return `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between gap-3">
+          <div>
+            <span class="font-bold text-golf-900 text-lg mr-2">${r.score}</span>
+            <span class="font-bold text-sm">${r.course}</span>
+            <span class="text-xs text-slate-400 ml-1">${r.date}</span>
+            ${halfLine ? `<div class="text-xs text-golf-800 font-medium mt-1">${halfLine}</div>` : ''}
+            <div class="text-xs text-slate-600 mt-1">パット: ${r.putts} / OB: ${r.ob} / ミス: ${r.miss}</div>
+          </div>
+          <button type="button" onclick="deleteRound('${r.id}')" class="text-slate-400 hover:text-rose-600 p-2 shrink-0"><i class="fa-solid fa-trash-can"></i></button>
         </div>
-      `).join('');
-      const c = document.getElementById('score-chart-container');
-      const d = rounds.slice(-10);
-      const max = Math.max(...d.map(x => x.score)) + 3, min = Math.min(...d.map(x => x.score)) - 3, rng = Math.max(max - min, 8);
-      const coords = d.map((x, i) => {
-        const px = d.length === 1 ? 260 : 48 + (i / (d.length - 1)) * 424;
-        const py = 24 + ((max - x.score) / rng) * 86;
-        return { px, py, date: x.date, score: x.score };
-      });
-      const pts = coords.map(p => `${p.px},${p.py}`).join(' ');
-      const circles = coords.map(p => `<circle cx="${p.px}" cy="${p.py}" r="3.5" fill="#166534" /><text x="${p.px}" y="${Math.max(12, p.py - 7)}" text-anchor="middle" font-size="9" fill="#14532d" font-weight="bold">${p.score}</text>`).join('');
-      const labels = coords.map((p, i) => {
-        const showLabel = coords.length <= 5 || i === 0 || i === coords.length - 1 || i % 2 === 0;
-        if (!showLabel) return '';
-        const ymd = /^\d{4}-\d{2}-\d{2}$/.test(p.date || '') ? p.date : String(p.date || '');
-        return `<text x="${p.px}" y="142" text-anchor="middle" font-size="8.5" fill="#475569">${ymd}</text>`;
+      `;
       }).join('');
+
+      const c = document.getElementById('score-chart-container');
+      if (!c) return;
+      const chartRounds = rounds.slice(-8);
+      if (chartRounds.length === 1) {
+        const r = chartRounds[0];
+        c.innerHTML = `<svg viewBox="0 0 520 154" class="w-full h-full"><line x1="36" y1="122" x2="496" y2="122" stroke="#cbd5e1" stroke-width="1" /><circle cx="266" cy="72" r="5" fill="#166534" /><text x="266" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">${r.score}</text><text x="266" y="142" text-anchor="middle" font-size="10" fill="#475569">${r.date}</text></svg>`;
+        return;
+      }
+
+      const scores = chartRounds.map(r => r.score);
+      const minS = Math.min(...scores) - 4;
+      const maxS = Math.max(...scores) + 4;
+      const span = Math.max(1, maxS - minS);
+      const left = 36;
+      const right = 496;
+      const top = 28;
+      const bottom = 118;
+      const stepX = chartRounds.length > 1 ? (right - left) / (chartRounds.length - 1) : 0;
+
+      const coords = chartRounds.map((r, i) => {
+        const x = left + stepX * i;
+        const y = top + ((maxS - r.score) / span) * (bottom - top);
+        return { x, y, r };
+      });
+
+      const pts = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const circles = coords.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#166534" />`).join('');
+      const labels = coords.map(p => `
+        <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">${p.r.score}</text>
+        <text x="${p.x.toFixed(1)}" y="142" text-anchor="middle" font-size="9.5" fill="#475569">${p.r.date}</text>
+      `).join('');
+
       c.innerHTML = `<svg viewBox="0 0 520 154" class="w-full h-full"><line x1="36" y1="122" x2="496" y2="122" stroke="#cbd5e1" stroke-width="1" /><polyline fill="none" stroke="#166534" stroke-width="3" points="${pts}" />${circles}${labels}</svg>`;
     }
     function renderPracticeMenu() {
