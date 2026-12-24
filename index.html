@@ -90,12 +90,20 @@
     <!-- TAB 1: 動画診断 -->
     <section id="tab-swing" class="tab-content fade-in space-y-6">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-2 flex gap-2 max-w-md mx-auto">
-        <button type="button" data-mode="swing" class="analysis-mode-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all bg-golf-800 text-white shadow-sm">
+        <button type="button" data-mode="swing" class="analysis-mode-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all bg-golf-800 text-white shadow-sm ring-2 ring-golf-300">
           <i class="fa-solid fa-person-running"></i><span>フルスイング診断</span>
         </button>
         <button type="button" data-mode="putting" class="analysis-mode-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-100">
           <i class="fa-solid fa-circle-dot"></i><span>パッティング分析</span>
         </button>
+      </div>
+
+      <div class="flex items-center justify-center">
+        <div id="mode-indicator-banner" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-golf-900 text-white text-xs font-bold shadow-sm">
+          <i id="mode-indicator-icon" class="fa-solid fa-person-running text-emerald-300"></i>
+          <span>現在のモード：</span>
+          <span id="mode-indicator-text" class="text-emerald-200">フルスイング診断</span>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -239,7 +247,7 @@
             </div>
             <textarea id="swing-note" rows="2" placeholder="補足メモ（任意）" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
             <button type="button" id="diagnose-btn" class="w-full py-3 px-4 rounded-xl bg-golf-800 hover:bg-golf-900 text-white font-bold text-sm">
-              <span id="diagnose-btn-text">AIコーチに診断を依頼する（プレビュー）</span>
+              <span id="diagnose-btn-text">フルスイングAI診断を実行（プレビュー）</span>
             </button>
             <div id="ai-video-status" class="hidden text-xs text-golf-800 bg-golf-50 border border-golf-200 rounded-xl px-3 py-2 flex items-center gap-2">
               <i class="fa-solid fa-circle-notch fa-spin"></i><span id="ai-video-status-text">動画を解析中...</span>
@@ -1227,11 +1235,62 @@
     });
 
     // 動画モード・診断プレビュー最低限の動作
+    function updateAnalysisModeUI() {
+      const isPutting = analysisMode === 'putting';
+      document.querySelectorAll('.analysis-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === analysisMode;
+        btn.classList.toggle('bg-golf-800', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-golf-300', active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('hover:bg-slate-100', !active);
+      });
+
+      const banner = document.getElementById('mode-indicator-banner');
+      const icon = document.getElementById('mode-indicator-icon');
+      const text = document.getElementById('mode-indicator-text');
+      const title = document.getElementById('video-panel-title');
+      const badge = document.getElementById('putting-camera-badge');
+      const diagBtnText = document.getElementById('diagnose-btn-text');
+      const diagTitle = document.getElementById('diag-title');
+      const diagBadge = document.getElementById('diag-badge');
+
+      if (banner) {
+        banner.className = isPutting
+          ? 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-900 text-white text-xs font-bold shadow-sm ring-1 ring-emerald-400/60'
+          : 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-golf-900 text-white text-xs font-bold shadow-sm ring-1 ring-golf-500/60';
+      }
+      if (icon) {
+        icon.className = isPutting
+          ? 'fa-solid fa-circle-dot text-emerald-300'
+          : 'fa-solid fa-person-running text-emerald-300';
+      }
+      if (text) text.textContent = isPutting ? 'パッティング分析' : 'フルスイング診断';
+      if (title) {
+        title.innerHTML = isPutting
+          ? '<i class="fa-solid fa-circle-dot text-emerald-600"></i>パッティング動画のアップロード'
+          : '<i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>スイング動画のアップロード';
+      }
+      if (badge) badge.classList.toggle('hidden', !isPutting);
+      if (diagBtnText) {
+        diagBtnText.textContent = isPutting
+          ? 'パッティングAI分析を実行（プレビュー）'
+          : 'フルスイングAI診断を実行（プレビュー）';
+      }
+      if (diagTitle) diagTitle.textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
+      if (diagBadge) diagBadge.textContent = isPutting ? 'パッティング対策' : 'フルスイング対策';
+
+      document.getElementById('swing-options').classList.toggle('hidden', isPutting);
+      document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
+    }
+
     document.querySelectorAll('.analysis-mode-btn').forEach(b => b.addEventListener('click', () => {
       analysisMode = b.dataset.mode;
-      document.getElementById('swing-options').classList.toggle('hidden', analysisMode === 'putting');
-      document.getElementById('putting-options').classList.toggle('hidden', analysisMode !== 'putting');
+      updateAnalysisModeUI();
     }));
+    updateAnalysisModeUI();
     document.getElementById('dropzone').addEventListener('click', () => document.getElementById('video-input').click());
     document.getElementById('video-input').addEventListener('change', e => {
       const f = e.target.files?.[0]; if (!f) return;
@@ -1242,8 +1301,10 @@
       document.getElementById('video-preview-container').classList.remove('hidden');
     });
     document.getElementById('diagnose-btn').addEventListener('click', () => {
+      updateAnalysisModeUI();
       document.getElementById('diagnosis-result').classList.remove('hidden');
-      document.getElementById('diagnosis-content').innerHTML = '<div class="p-3 bg-golf-50 rounded-xl text-xs">プレビュー診断を表示しました。</div>';
+      const modeLabel = analysisMode === 'putting' ? 'パッティング分析' : 'フルスイング診断';
+      document.getElementById('diagnosis-content').innerHTML = `<div class="p-3 bg-golf-50 rounded-xl text-xs">【${modeLabel}】プレビュー診断を表示しました。</div>`;
     });
 
     loadData(); renderRounds(); renderPracticeMenu();
