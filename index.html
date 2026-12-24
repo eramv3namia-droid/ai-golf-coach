@@ -399,8 +399,20 @@
 
         <div class="lg:col-span-7 space-y-5">
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
-            <h3 class="text-sm font-bold text-golf-900 mb-3">スコア推移グラフ</h3>
-            <div id="score-chart-container" class="w-full h-44 flex items-center justify-center bg-slate-50 rounded-xl p-2"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-3 flex-wrap">
+                <h3 class="text-sm font-bold text-golf-900">スコア推移グラフ</h3>
+                <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>平均</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>スコア</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-lime-500"></span>パット</span>
+                </div>
+              </div>
+              <select id="chart-year-select" class="rounded-xl border border-slate-300 px-2.5 py-1 text-xs font-semibold bg-white text-slate-800">
+                <option value="all">全期間</option>
+              </select>
+            </div>
+            <div id="score-chart-container" class="w-full overflow-x-auto bg-slate-50 rounded-xl border border-slate-200/70"></div>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
             <h3 class="text-sm font-bold text-golf-900 mb-3 flex items-center gap-2">
@@ -490,6 +502,7 @@
     let storageMode = 'localStorage';
     let selectedStatsYear = 'all';
     let selectedCompanionYear = 'all';
+    let selectedChartYear = 'all';
     let showAllCompanions = false;
 
     const SAMPLE_ROUNDS = [
@@ -923,6 +936,15 @@
         compSelect.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
         compSelect.value = selectedCompanionYear;
       }
+
+      const chartSelect = document.getElementById('chart-year-select');
+      if (chartSelect) {
+        if (selectedChartYear !== 'all' && !years.includes(selectedChartYear)) {
+          selectedChartYear = 'all';
+        }
+        chartSelect.innerHTML = '<option value="all">全期間</option>' + years.map(y => `<option value="${y}">${y}年</option>`).join('');
+        chartSelect.value = selectedChartYear;
+      }
     }
     document.getElementById('stats-year-select').addEventListener('change', (e) => {
       selectedStatsYear = e.target.value;
@@ -932,6 +954,10 @@
       selectedCompanionYear = e.target.value;
       showAllCompanions = false;
       renderCompanionStats();
+    });
+    document.getElementById('chart-year-select').addEventListener('change', (e) => {
+      selectedChartYear = e.target.value;
+      renderScoreChart();
     });
 
     function extractCompanionNames(companionsText) {
@@ -1170,39 +1196,94 @@
       `;
       }).join('');
 
+      renderScoreChart();
+    }
+
+    function renderScoreChart() {
       const c = document.getElementById('score-chart-container');
       if (!c) return;
-      const chartRounds = rounds.slice(-8);
-      if (chartRounds.length === 1) {
-        const r = chartRounds[0];
-        c.innerHTML = `<svg viewBox="0 0 520 154" class="w-full h-full"><line x1="36" y1="122" x2="496" y2="122" stroke="#cbd5e1" stroke-width="1" /><circle cx="266" cy="72" r="5" fill="#166534" /><text x="266" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">${r.score}</text><text x="266" y="142" text-anchor="middle" font-size="10" fill="#475569">${r.date}</text></svg>`;
+
+      const chartRounds = (selectedChartYear === 'all'
+        ? rounds
+        : rounds.filter(r => r.date && r.date.startsWith(selectedChartYear + '-')))
+        .slice()
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      if (!chartRounds.length) {
+        c.innerHTML = '<div class="h-52 flex items-center justify-center text-xs text-slate-400">表示するラウンドデータがありません</div>';
         return;
       }
 
-      const scores = chartRounds.map(r => r.score);
-      const minS = Math.min(...scores) - 4;
-      const maxS = Math.max(...scores) + 4;
-      const span = Math.max(1, maxS - minS);
-      const left = 36;
-      const right = 496;
-      const top = 28;
-      const bottom = 118;
-      const stepX = chartRounds.length > 1 ? (right - left) / (chartRounds.length - 1) : 0;
+      const validScores = chartRounds.map(r => Number(r.score)).filter(Number.isFinite);
+      const avgScore = validScores.length
+        ? validScores.reduce((sum, v) => sum + v, 0) / validScores.length
+        : 0;
 
-      const coords = chartRounds.map((r, i) => {
-        const x = left + stepX * i;
-        const y = top + ((maxS - r.score) / span) * (bottom - top);
-        return { x, y, r };
-      });
+      const maxScore = Math.max(100, ...validScores, ...chartRounds.map(r => Number(r.putts) || 0)) + 12;
+      const minAxis = 0;
+      const span = Math.max(1, maxScore - minAxis);
 
-      const pts = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      const circles = coords.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#166534" />`).join('');
-      const labels = coords.map(p => `
-        <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">${p.r.score}</text>
-        <text x="${p.x.toFixed(1)}" y="142" text-anchor="middle" font-size="9.5" fill="#475569">${p.r.date}</text>
-      `).join('');
+      const height = 230;
+      const topPad = 24;
+      const bottomPad = 40;
+      const leftAxisWidth = 40;
+      const barWidth = 44;
+      const barGap = 14;
+      const contentWidth = Math.max(520, leftAxisWidth + 16 + chartRounds.length * (barWidth + barGap));
+      const plotHeight = height - topPad - bottomPad;
 
-      c.innerHTML = `<svg viewBox="0 0 520 154" class="w-full h-full"><line x1="36" y1="122" x2="496" y2="122" stroke="#cbd5e1" stroke-width="1" /><polyline fill="none" stroke="#166534" stroke-width="3" points="${pts}" />${circles}${labels}</svg>`;
+      const yForValue = (val) => topPad + ((maxScore - val) / span) * plotHeight;
+      const avgY = yForValue(avgScore);
+
+      const gridValues = [0, 40, 70, 100].filter(v => v <= maxScore);
+      const gridLines = gridValues.map(v => {
+        const y = yForValue(v);
+        return `
+          <line x1="${leftAxisWidth}" y1="${y.toFixed(1)}" x2="${contentWidth}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />
+          <text x="${leftAxisWidth - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${v}</text>
+        `;
+      }).join('');
+
+      const barsHtml = chartRounds.map((r, idx) => {
+        const x = leftAxisWidth + 12 + idx * (barWidth + barGap);
+        const score = Number(r.score) || 0;
+        const putts = Math.max(0, Math.min(score, Number(r.putts) || 0));
+
+        const scoreTopY = yForValue(score);
+        const scoreHeight = Math.max(4, (topPad + plotHeight) - scoreTopY);
+
+        const puttHeight = Math.max(2, (putts / span) * plotHeight);
+        const puttTopY = (topPad + plotHeight) - puttHeight;
+
+        const dateLabel = (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+          ? `${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8, 10))}`
+          : (r.date || '');
+
+        return `
+          <g>
+            <rect x="${x}" y="${scoreTopY.toFixed(1)}" width="${barWidth}" height="${scoreHeight.toFixed(1)}" rx="3" fill="#38bdf8" />
+            <rect x="${x}" y="${puttTopY.toFixed(1)}" width="${barWidth}" height="${puttHeight.toFixed(1)}" rx="2" fill="#84cc16" />
+            <text x="${x + barWidth / 2}" y="${Math.min(scoreTopY + 16, puttTopY - 6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">${score}</text>
+            ${putts > 0 ? `<text x="${x + barWidth / 2}" y="${Math.min(puttTopY + 16, topPad + plotHeight - 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">${putts}</text>` : ''}
+            <text x="${x + barWidth / 2}" y="${height - 18}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">${dateLabel}</text>
+            <title>${r.date} ${r.course || ''} / スコア: ${score} / パット: ${putts}</title>
+          </g>
+        `;
+      }).join('');
+
+      const avgLineHtml = validScores.length ? `
+        <line x1="${leftAxisWidth}" y1="${avgY.toFixed(1)}" x2="${contentWidth}" y2="${avgY.toFixed(1)}" stroke="#facc15" stroke-width="2" />
+        <text x="${contentWidth - 6}" y="${Math.max(14, avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#ca8a04">平均 ${avgScore.toFixed(1)}</text>
+      ` : '';
+
+      c.innerHTML = `
+        <svg viewBox="0 0 ${contentWidth} ${height}" style="width:${contentWidth}px;min-width:100%;height:${height}px;display:block;">
+          ${gridLines}
+          ${barsHtml}
+          ${avgLineHtml}
+          <line x1="${leftAxisWidth}" y1="${(topPad + plotHeight).toFixed(1)}" x2="${contentWidth}" y2="${(topPad + plotHeight).toFixed(1)}" stroke="#94a3b8" stroke-width="1.5" />
+        </svg>
+      `;
     }
     function renderPracticeMenu() {
       const topMiss = getMissStats() || 'スライス';
