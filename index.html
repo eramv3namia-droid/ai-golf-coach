@@ -1458,12 +1458,29 @@ ${note ? `- 補足メモ：${note}\n` : ''}
           }
           return response;
         } catch (err) {
-        if (err && err.name === 'NotAllowedError') {
-          showToast('この画面（プレビュー等）ではカメラ起動が制限されています。GitHub Pagesで開くか「標準カメラで撮る」をご利用ください。', true);
-        } else {
-          showToast('カメラを起動できませんでした。「標準カメラで撮る」をご利用ください。', true);
+          lastError = err;
+          if (i < maxRetries - 1) {
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
         }
       }
+      if (lastError) throw lastError;
+      return null;
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = String(dataUrl).split(',')[1] || '';
+          resolve({ base64, dataUrl });
+        };
+        reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
+        reader.readAsDataURL(file);
+      });
     }
 
     const nativeCameraInput = document.getElementById('native-camera-input');
