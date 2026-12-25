@@ -177,7 +177,7 @@
               <div id="camera-error-msg" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
 
               <div id="camera-panel" class="hidden space-y-2.5 bg-slate-900 rounded-xl p-3">
-                <div class="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
+                <div id="camera-live-frame" class="relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center mx-auto transition-all">
                   <video id="camera-live-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
                   <div id="camera-guide-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div class="w-full h-[2px] bg-emerald-400/80"></div>
@@ -208,7 +208,7 @@
 
             <!-- 動画プレビュー -->
             <div id="video-preview-container" class="hidden mt-4 space-y-3">
-              <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+              <div id="video-preview-frame" class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center mx-auto transition-all">
                 <video id="swing-video" controls playsinline class="w-full h-full object-contain"></video>
                 <div id="putting-guide-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
                   <div class="w-full h-[2px] bg-emerald-400/80"></div>
@@ -267,22 +267,8 @@
         <div class="lg:col-span-5 space-y-4">
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
             <h2 class="font-bold text-golf-900 flex items-center gap-2">
-              <i class="fa-solid fa-user-doctor text-golf-700"></i><span id="diag-options-title">悩み・診断条件の入力</span>
+              <i class="fa-solid fa-user-doctor text-golf-700"></i><span id="diag-options-title">AI診断の実行・メモ</span>
             </h2>
-
-            <div id="swing-options" class="space-y-3">
-              <div class="flex flex-wrap gap-2" id="concern-tags">
-                <button type="button" data-concern="スライス" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white">スライス</button>
-                <button type="button" data-concern="フック" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600">フック</button>
-                <button type="button" data-concern="ダフリ" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600">ダフリ</button>
-                <button type="button" data-concern="トップ" class="concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600">トップ</button>
-              </div>
-              <select id="swing-club" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                <option value="ドライバー（1W）">ドライバー（1W）</option>
-                <option value="アイアン（7I）" selected>アイアン（7I）</option>
-                <option value="ウェッジ（アプローチ）">ウェッジ（アプローチ）</option>
-              </select>
-            </div>
 
             <div id="putting-options" class="hidden space-y-3">
               <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
@@ -675,7 +661,6 @@
     let selectedFaceChoice = 'left'; // 'left' | 'square' | 'right'
     let selectedDuration = 60;
     let analysisMode = 'swing';
-    let selectedConcerns = new Set(['スライス']);
     let currentVideoFile = null;
     let currentVideoUrl = null;
     let cameraStream = null;
@@ -873,9 +858,11 @@
       const badge = document.getElementById('diag-learned-count-badge');
       const summary = document.getElementById('diag-bias-summary');
       const bias = computeClampedFeedbackBias(analysisMode, 1.0);
-      if (badge) badge.textContent = `学習済: ${diagFeedbackLog.length}件`;
+      const modeLabel = analysisMode === 'putting' ? 'パッティング' : 'フルスイング';
+      const modeCount = diagFeedbackLog.filter(item => item.mode === analysisMode).length;
+      if (badge) badge.textContent = `${modeLabel}学習済: ${modeCount}件`;
       if (summary) {
-        summary.textContent = `直近${bias.count}件の平均を上限±1.0°にクランプ反映：打ち出し補正 ${formatSignedAngle(bias.launchOffsetDeg)}、フェイス補正 ${formatSignedAngle(bias.faceOffsetDeg)}（公認球 ${OFFICIAL_BALL_DIAMETER_MM}mm 基準）。`;
+        summary.textContent = `【${modeLabel}専用】直近${bias.count}件の平均を上限±1.0°にクランプ反映：打ち出し補正 ${formatSignedAngle(bias.launchOffsetDeg)}、フェイス補正 ${formatSignedAngle(bias.faceOffsetDeg)}（公認球 ${OFFICIAL_BALL_DIAMETER_MM}mm 基準）。`;
       }
     }
 
@@ -1109,17 +1096,25 @@
         stopCameraStream();
         const resPreset = document.getElementById('rec-resolution')?.value || 'hd';
         const fpsPreset = Math.max(24, Number(document.getElementById('rec-fps')?.value) || 60);
-        const sizeMap = {
-          hd: { width: { ideal: 1280 }, height: { ideal: 720 } },
-          fhd: { width: { ideal: 1920 }, height: { ideal: 1080 } },
-          uhd: { width: { ideal: 3840 }, height: { ideal: 2160 } }
-        };
+        const isPortraitSwing = analysisMode === 'swing';
+        const sizeMap = isPortraitSwing
+          ? {
+              hd: { width: { ideal: 720 }, height: { ideal: 1280 } },
+              fhd: { width: { ideal: 1080 }, height: { ideal: 1920 } },
+              uhd: { width: { ideal: 2160 }, height: { ideal: 3840 } }
+            }
+          : {
+              hd: { width: { ideal: 1280 }, height: { ideal: 720 } },
+              fhd: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+              uhd: { width: { ideal: 3840 }, height: { ideal: 2160 } }
+            };
         const chosenSize = sizeMap[resPreset] || sizeMap.hd;
         const primaryConstraints = {
           video: {
             facingMode: { ideal: cameraFacingMode },
             width: chosenSize.width,
             height: chosenSize.height,
+            aspectRatio: isPortraitSwing ? { ideal: 9 / 16 } : { ideal: 16 / 9 },
             frameRate: { ideal: fpsPreset, min: 30 }
           },
           audio: false
@@ -1132,8 +1127,8 @@
           cameraStream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: { ideal: cameraFacingMode },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
+              width: { ideal: isPortraitSwing ? 720 : 1280 },
+              height: { ideal: isPortraitSwing ? 1280 : 720 },
               frameRate: { ideal: 30 }
             },
             audio: false
@@ -1349,9 +1344,7 @@
           '出力: 1. 基準線 2. インパクト時フェイス角(0.1°刻み) 3. 打ち出し方向(50cm基準・0.1°刻み) 4. ドリル'
         ].join('\n');
       }
-      const concern = Array.from(selectedConcerns)[0] || 'スライス';
-      const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
-      return `ゴルフスイング動画を診断してください。クラブ=${club}, 悩み=${concern}, 動画=${videoName}, メモ=${note || 'なし'}`;
+      return `ゴルフスイング動画を診断してください。動画=${videoName}, メモ=${note || 'なし'}`;
     }
 
     document.getElementById('copy-swing-prompt-btn').addEventListener('click', async () => {
@@ -1378,7 +1371,7 @@
           statusTextEl.textContent = 'Gemini APIで動画を解析中...';
           const promptText = analysisMode === 'putting'
             ? `パッティング動画（公認球基準:${OFFICIAL_BALL_DIAMETER_MM}mm、パター:${document.getElementById('putter-type')?.value}、距離:${document.getElementById('putt-distance')?.value}、白線検出:${cal.detected ? 'あり' : '手動'}、進行方向設定:${cal.travelDirection}、基準線オフセット:${formatSignedAngle(cal.offsetDeg)}、学習補正参考:打ち出し${formatSignedAngle(bias.launchOffsetDeg)}/フェイス${formatSignedAngle(bias.faceOffsetDeg)}、メモ:${note || 'なし'}）を診断し、左向き進行では画面下(Y大)=左(-°)/画面上(Y小)=右(+°)かつフェイス角も同基準で、JSON {"travelDirection":"left|right","impactFaceAngleDeg":数値,"launchDirection50cmDeg":数値,"cause":"","drill":"","checkpoint":""} で返してください。`
-            : `スイング動画（クラブ:${document.getElementById('swing-club')?.value}、悩み:${Array.from(selectedConcerns)[0] || 'スライス'}、メモ:${note || 'なし'}）を診断し、JSON {"cause":"","drill":"","checkpoint":""} で返してください。`;
+            : `スイング動画（メモ:${note || 'なし'}）を診断し、JSON {"cause":"","drill":"","checkpoint":""} で返してください。`;
           const parts = [{ text: promptText }];
           frames.forEach(f => { if (f.base64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: f.base64 } }); });
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -1440,12 +1433,10 @@
           { label: '次回確認ポイント', heading: 'テンポと目線', body: 'バックスイングとフォローの比率を一定にし、ヘッドアップを抑制。' }
         ], true);
       } else {
-        const concern = Array.from(selectedConcerns)[0] || 'スライス';
-        const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
         lastDiagnosisSnapshot = { mode: 'swing', travelDirection: 'auto', faceDeg: 0, launchDeg: 0 };
         renderDiagnosisCards([
-          { label: '診断対象', heading: `${club} / ${concern}`, body: `抽出した${frames.length}コマのプレビュー診断です。${note ? `メモ: ${note}` : ''}` },
-          { label: '最優先ドリル', heading: `${concern}改善ハーフスイング`, body: '腰から腰の振り幅でインパクト時のフェース向きと軌道を安定させます。', highlight: true },
+          { label: '診断対象', heading: 'フルスイング動画', body: `抽出した${frames.length}コマのプレビュー診断です。${note ? `メモ: ${note}` : ''}` },
+          { label: '最優先ドリル', heading: '基本ハーフスイング', body: '腰から腰の振り幅でインパクト時のフェース向きと軌道を安定させます。', highlight: true },
           { label: '次回確認ポイント', heading: 'アドレスとリズム', body: 'ボール位置とグリップの向きを一定に保ち、8割の力感で振り切ります。' }
         ], false);
       }
@@ -1541,17 +1532,30 @@
     });
 
     document.getElementById('clear-diag-feedback-btn').addEventListener('click', () => {
-      diagFeedbackLog = [];
-      safeRemoveStorage(STORAGE_KEY_DIAG_FEEDBACK);
+      const modeLabel = analysisMode === 'putting' ? 'パッティング' : 'フルスイング';
+      diagFeedbackLog = diagFeedbackLog.filter(item => item.mode !== analysisMode);
+      saveDiagFeedback();
       updateFeedbackLearningUI();
       const statusMsg = document.getElementById('corr-status-msg');
-      if (statusMsg) statusMsg.textContent = '学習履歴をリセットしました';
-      showToast('学習履歴をリセットしました');
+      if (statusMsg) statusMsg.textContent = `${modeLabel}の学習履歴をリセットしました`;
+      showToast(`${modeLabel}の学習履歴をリセットしました`);
     });
 
     // モード切替＆キャリブレーション連動
     function updateAnalysisModeUI() {
       const isPutting = analysisMode === 'putting';
+      const camFrame = document.getElementById('camera-live-frame');
+      const prevFrame = document.getElementById('video-preview-frame');
+      if (camFrame) {
+        camFrame.className = isPutting
+          ? 'relative rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center mx-auto transition-all'
+          : 'relative rounded-lg overflow-hidden bg-black aspect-[9/16] max-w-[300px] sm:max-w-[340px] w-full flex items-center justify-center mx-auto transition-all';
+      }
+      if (prevFrame) {
+        prevFrame.className = isPutting
+          ? 'relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center mx-auto transition-all'
+          : 'relative rounded-xl overflow-hidden bg-slate-900 aspect-[9/16] max-w-[300px] sm:max-w-[340px] w-full flex items-center justify-center mx-auto transition-all';
+      }
       document.querySelectorAll('.analysis-mode-btn').forEach(btn => {
         const active = btn.dataset.mode === analysisMode;
         btn.classList.toggle('bg-golf-800', active); btn.classList.toggle('text-white', active);
@@ -1563,11 +1567,10 @@
         ? '<i class="fa-solid fa-circle-dot text-emerald-600"></i>パッティング動画のアップロード'
         : '<i class="fa-solid fa-cloud-arrow-up text-golf-700"></i>スイング動画のアップロード';
       document.getElementById('putting-camera-badge').classList.toggle('hidden', !isPutting);
-      document.getElementById('diag-options-title').textContent = isPutting ? 'パッティング条件の入力' : '悩み・診断条件の入力';
+      document.getElementById('diag-options-title').textContent = isPutting ? 'パッティング条件の入力' : 'AI診断の実行・メモ';
       document.getElementById('diagnose-btn-text').textContent = isPutting ? 'パッティングAI分析を実行' : 'フルスイングAI診断を実行（プレビュー）';
       document.getElementById('diag-title').textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
       document.getElementById('diag-badge').textContent = isPutting ? '公認球42.67mm基準' : 'フルスイング対策';
-      document.getElementById('swing-options').classList.toggle('hidden', isPutting);
       document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
       syncGridOverlays();
       updateMatCalibrationBadge();
@@ -1587,24 +1590,6 @@
       document.getElementById('mat-line-offset-deg').value = '0.0';
       updateMatCalibrationBadge();
       syncGridOverlays();
-    });
-    document.getElementById('reset-mat-line-btn').addEventListener('click', () => {
-      document.getElementById('mat-line-offset-deg').value = '0.0';
-      updateMatCalibrationBadge();
-    });
-
-    document.querySelectorAll('.concern-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const val = btn.dataset.concern;
-        if (!val) return;
-        selectedConcerns.clear(); selectedConcerns.add(val);
-        document.querySelectorAll('.concern-btn').forEach(b => {
-          const active = b.dataset.concern === val;
-          b.className = active
-            ? 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-golf-700 bg-golf-700 text-white'
-            : 'concern-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-300 bg-white text-slate-600';
-        });
-      });
     });
 
     // APIキー同期・OCR・ラウンド記録・グラフ・練習メニュー
