@@ -312,8 +312,10 @@
                   <label class="space-y-0.5">
                     <span class="text-[10px] font-semibold text-slate-600">基準線オフセット (°)</span>
                     <div class="flex items-center gap-1">
-                    <button type="button" id="reset-mat-line-btn" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-700 shrink-0">0°</button>
-                  </div>
+                      <input type="number" id="mat-line-offset-deg" step="0.1" min="-10" max="10" value="0.0" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white text-[11px] font-mono">
+                      <button type="button" id="reset-mat-line-btn" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-700 shrink-0">0°</button>
+                    </div>
+                  </label>
                 </div>
                 <label class="flex items-center gap-2 text-slate-700 cursor-pointer pt-1 border-t border-emerald-200/70">
                   <input type="checkbox" id="bake-grid-to-ai-frames" checked class="accent-golf-700 rounded">
@@ -739,13 +741,7 @@
       const rawCount = Number(ballCount);
       const count = Number.isFinite(rawCount) ? Math.max(0, Math.min(3.0, rawCount)) : 0;
       if (count === 0 || side === 'none') {
-        return {
-          ballCount: 0,
-          side: 'none',
-          offsetMm: 0,
-          offsetCm: 0,
-          angleDeg: 0.0
-        };
+        return { ballCount: 0, side: 'none', offsetMm: 0, offsetCm: 0, angleDeg: 0.0 };
       }
       const sign = side === 'right' ? 1 : -1;
       const offsetMm = count * OFFICIAL_BALL_DIAMETER_MM * sign;
@@ -995,14 +991,11 @@
           : 'ml-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700';
       }
       const cal = getCalibrationSettings();
-      const angleRad = (cal.offsetDeg * Math.PI) / 180;
       document.querySelectorAll('.putting-grid-lines').forEach((el) => {
         el.style.transform = `rotate(${cal.offsetDeg}deg)`;
         el.style.transformOrigin = 'center center';
         el.style.opacity = gridOverlayEnabled ? '0.8' : '0.15';
       });
-      // オフセット角度を保持（将来的なCanvas描画でも参照）
-      void angleRad;
     }
 
     function drawMatCalibrationGridOnCanvas(ctx, width, height, offsetDeg = 0) {
@@ -1014,38 +1007,23 @@
       ctx.translate(centerX, centerY);
       ctx.rotate((offsetDeg * Math.PI) / 180);
 
-      // 等間隔の水平・垂直グリッド（マット白線基準）
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
       ctx.lineWidth = 1;
       for (let y = -centerY; y <= centerY; y += stepY) {
-        ctx.beginPath();
-        ctx.moveTo(-centerX, y);
-        ctx.lineTo(centerX, y);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-centerX, y); ctx.lineTo(centerX, y); ctx.stroke();
       }
       for (let x = -centerX; x <= centerX; x += stepX) {
-        ctx.beginPath();
-        ctx.moveTo(x, -centerY);
-        ctx.lineTo(x, centerY);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, -centerY); ctx.lineTo(x, centerY); ctx.stroke();
       }
 
-      // 0.0° 基準ライン（マット白線）
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-centerX, 0);
-      ctx.lineTo(centerX, 0);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-centerX, 0); ctx.lineTo(centerX, 0); ctx.stroke();
 
-      // インパクト垂直基準線
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -centerY);
-      ctx.lineTo(0, centerY);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -centerY); ctx.lineTo(0, centerY); ctx.stroke();
       ctx.restore();
     }
 
@@ -1123,7 +1101,6 @@
         try {
           cameraStream = await navigator.mediaDevices.getUserMedia(primaryConstraints);
         } catch (constraintErr) {
-          // 端末・ブラウザが指定解像度/FPSを拒否した場合は段階的にフォールバック
           cameraStream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: { ideal: cameraFacingMode },
@@ -1330,6 +1307,75 @@
       wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
+    function renderFullSwingReport(report) {
+      const wrap = document.getElementById('diagnosis-result');
+      const content = document.getElementById('diagnosis-content');
+      const score = Number.isFinite(Number(report.score)) ? Math.max(0, Math.min(100, Math.round(Number(report.score)))) : 78;
+      const phases = report.phases || {};
+      const phaseList = [
+        { key: 'address', title: '1. アドレス', text: phases.address || '前傾角度・重心位置・グリップの向きを確認。' },
+        { key: 'takebackTop', title: '2. テイクバック〜トップ', text: phases.takebackTop || '捻転量・クラブ軌道・トップでのフェース向きを確認。' },
+        { key: 'impact', title: '3. 切り返し〜インパクト', text: phases.impact || '下半身リード・手元の浮き・インパクト時の前傾維持を確認。' },
+        { key: 'follow', title: '4. フォロー〜フィニッシュ', text: phases.follow || '左への体重移動・ヘッドの抜け・フィニッシュのバランスを確認。' }
+      ];
+
+      content.className = 'p-5 space-y-4';
+      content.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-golf-800 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
+              <span class="text-[10px] font-bold text-emerald-200 leading-none">SCORE</span>
+              <span class="text-2xl font-bold leading-tight">${score}</span>
+            </div>
+            <div class="min-w-0">
+              <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">1. 総合評価</p>
+              <p class="text-sm font-bold text-slate-900 mt-0.5">${report.headline || 'スイング総合診断'}</p>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">${report.goodPoint || ''}</p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-1">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-amber-700">最優先で直すべき課題</p>
+            <p class="text-sm font-bold text-slate-900">${report.topIssueTitle || 'インパクト再現性の向上'}</p>
+            <p class="text-xs text-slate-600 leading-relaxed">${report.topIssueBody || ''}</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-golf-700">3. 想定される弾道・ミス傾向</p>
+            <p class="text-sm font-bold text-slate-900">${report.ballFlightTitle || '方向性・打点の傾向'}</p>
+            <p class="text-xs text-slate-600 leading-relaxed">${report.ballFlightBody || ''}</p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold text-golf-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-golf-700"></i>2. フェーズ別の問題点分析
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${phaseList.map(p => `
+              <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                <p class="text-[11px] font-bold text-golf-800">${p.title}</p>
+                <p class="text-xs text-slate-600 leading-relaxed">${p.text}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">4. 最優先の改善ドリル</p>
+            <p class="text-sm font-bold text-slate-900">${report.drillTitle || '基本ハーフスイング'}</p>
+            <p class="text-xs text-slate-700 leading-relaxed">${report.drillBody || ''}</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1">
+            <p class="text-[10px] font-bold uppercase tracking-wide text-golf-700">5. 次回撮影時のチェックポイント</p>
+            <p class="text-sm font-bold text-slate-900">${report.checkpointTitle || '確認ポイント'}</p>
+            <p class="text-xs text-slate-700 leading-relaxed">${report.checkpointBody || ''}</p>
+          </div>
+        </div>
+      `;
+      wrap.classList.remove('hidden');
+      wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     function buildStudioPrompt() {
       const note = (document.getElementById('swing-note')?.value || '').trim();
       const cal = getCalibrationSettings();
@@ -1344,7 +1390,11 @@
           '出力: 1. 基準線 2. インパクト時フェイス角(0.1°刻み) 3. 打ち出し方向(50cm基準・0.1°刻み) 4. ドリル'
         ].join('\n');
       }
-      return `ゴルフスイング動画を診断してください。動画=${videoName}, メモ=${note || 'なし'}`;
+      return [
+        `ゴルフのフルスイング動画を分析し、スイングの問題点レポートを作成してください。`,
+        `動画=${videoName}, メモ=${note || 'なし'}`,
+        '出力項目: 1. 総合評価(100点満点スコア・良かった点・最優先課題) 2. フェーズ別の問題点(アドレス / テイクバック〜トップ / 切り返し〜インパクト / フォロー〜フィニッシュ) 3. 想定される弾道・ミス傾向 4. 最優先の改善ドリル 5. 次回撮影時のチェックポイント'
+      ].join('\n');
     }
 
     document.getElementById('copy-swing-prompt-btn').addEventListener('click', async () => {
@@ -1371,7 +1421,7 @@
           statusTextEl.textContent = 'Gemini APIで動画を解析中...';
           const promptText = analysisMode === 'putting'
             ? `パッティング動画（公認球基準:${OFFICIAL_BALL_DIAMETER_MM}mm、パター:${document.getElementById('putter-type')?.value}、距離:${document.getElementById('putt-distance')?.value}、白線検出:${cal.detected ? 'あり' : '手動'}、進行方向設定:${cal.travelDirection}、基準線オフセット:${formatSignedAngle(cal.offsetDeg)}、学習補正参考:打ち出し${formatSignedAngle(bias.launchOffsetDeg)}/フェイス${formatSignedAngle(bias.faceOffsetDeg)}、メモ:${note || 'なし'}）を診断し、左向き進行では画面下(Y大)=左(-°)/画面上(Y小)=右(+°)かつフェイス角も同基準で、JSON {"travelDirection":"left|right","impactFaceAngleDeg":数値,"launchDirection50cmDeg":数値,"cause":"","drill":"","checkpoint":""} で返してください。`
-            : `スイング動画（メモ:${note || 'なし'}）を診断し、JSON {"cause":"","drill":"","checkpoint":""} で返してください。`;
+            : `ゴルフのフルスイング動画（メモ:${note || 'なし'}）の4コマ画像から、スイングの問題点を詳細に分析し、必ずJSON形式で {"score":0〜100の整数,"headline":"一言評価","goodPoint":"良かった点","topIssueTitle":"最優先課題タイトル","topIssueBody":"最優先課題の具体的な原因と影響","phases":{"address":"アドレスの問題点・所見","takebackTop":"テイクバック〜トップの問題点・所見","impact":"切り返し〜インパクトの問題点・所見","follow":"フォロー〜フィニッシュの問題点・所見"},"ballFlightTitle":"想定弾道・ミス傾向タイトル","ballFlightBody":"動画の動きから推測される球筋やミス","drillTitle":"最優先の改善ドリル名","drillBody":"具体的な練習手順と意識ポイント","checkpointTitle":"次回チェック項目タイトル","checkpointBody":"次回撮影時の確認ポイント"} で返してください。`;
           const parts = [{ text: promptText }];
           frames.forEach(f => { if (f.base64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: f.base64 } }); });
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -1399,11 +1449,8 @@
                 { label: '次回確認ポイント', heading: 'チェック項目', body: parsed.checkpoint || '白線に対するフェース向きを確認。' }
               ], true);
             } else {
-              renderDiagnosisCards([
-                { label: '原因・所見', heading: 'Gemini AI解析', body: parsed.cause || '解析完了' },
-                { label: '最優先ドリル', heading: '改善練習', body: parsed.drill || 'ハーフスイングで反復' },
-                { label: '次回確認ポイント', heading: 'チェック項目', body: parsed.checkpoint || 'アドレスとインパクトを確認' }
-              ], false);
+              lastDiagnosisSnapshot = { mode: 'swing', travelDirection: 'auto', faceDeg: 0, launchDeg: 0 };
+              renderFullSwingReport(parsed);
             }
             statusEl.classList.add('hidden');
             updateFeedbackLearningUI();
@@ -1434,11 +1481,25 @@
         ], true);
       } else {
         lastDiagnosisSnapshot = { mode: 'swing', travelDirection: 'auto', faceDeg: 0, launchDeg: 0 };
-        renderDiagnosisCards([
-          { label: '診断対象', heading: 'フルスイング動画', body: `抽出した${frames.length}コマのプレビュー診断です。${note ? `メモ: ${note}` : ''}` },
-          { label: '最優先ドリル', heading: '基本ハーフスイング', body: '腰から腰の振り幅でインパクト時のフェース向きと軌道を安定させます。', highlight: true },
-          { label: '次回確認ポイント', heading: 'アドレスとリズム', body: 'ボール位置とグリップの向きを一定に保ち、8割の力感で振り切ります。' }
-        ], false);
+        renderFullSwingReport({
+          score: 78,
+          headline: `フルスイング問題点レポート（${frames.length}コマ・プレビュー）`,
+          goodPoint: 'アドレスの全体バランスと振り抜きのリズムが安定しています。' + (note ? `（メモ: ${note}）` : ''),
+          topIssueTitle: '切り返しでの手元先行・軌道ブレ',
+          topIssueBody: 'ダウンスイングで上半身から入りやすいため、インパクトでフェース向きが安定せず打点や方向がブレる傾向があります。',
+          phases: {
+            address: '前傾角度は概ね良好。ボールとの距離と肩・腰のアライメントを毎回一定に揃えるのがポイントです。',
+            takebackTop: '始動で手首を使いすぎず、体幹の回転でクラブを上げるとトップの収まりが安定します。',
+            impact: '切り返しで下半身を先に動かし、手元が浮かないように前傾角度をキープしてインパクトを迎えます。',
+            follow: 'インパクト後に左へしっかり体重を乗せ、ターゲット方向へ腕が伸びるフォローを意識します。'
+          },
+          ballFlightTitle: '右への押し出し・軽いスライス傾向',
+          ballFlightBody: 'APIキー設定＋動画読み込み時は、実際の4コマ画像からより正確な弾道・ミス傾向を診断します。',
+          drillTitle: '腰から腰のハーフスイング反復',
+          drillBody: '8割以下の力感で、クラブヘッドと胸の正面を揃えたまま振り子のように振る練習を20球反復します。',
+          checkpointTitle: '後方からの手元高さ・前傾角',
+          checkpointBody: '次回撮影時は腰〜胸の高さにスマホを固定し、縦長（9:16）で全身とクラブ全体が映るように録画してください。'
+        });
       }
 
       statusEl.classList.add('hidden');
@@ -1570,7 +1631,7 @@
       document.getElementById('diag-options-title').textContent = isPutting ? 'パッティング条件の入力' : 'AI診断の実行・メモ';
       document.getElementById('diagnose-btn-text').textContent = isPutting ? 'パッティングAI分析を実行' : 'フルスイングAI診断を実行（プレビュー）';
       document.getElementById('diag-title').textContent = isPutting ? 'AIコーチ診断レポート（パッティング分析）' : 'AIコーチ診断レポート（フルスイング診断）';
-      document.getElementById('diag-badge').textContent = isPutting ? '公認球42.67mm基準' : 'フルスイング対策';
+      document.getElementById('diag-badge').textContent = isPutting ? '公認球42.67mm基準' : '詳細レポート';
       document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
       syncGridOverlays();
       updateMatCalibrationBadge();
@@ -1845,7 +1906,6 @@
       const plotH = h - top - bottom;
       const yOf = v => top + ((maxVal - v) / maxVal) * plotH;
 
-      // ベストスコア（18H合計最小）とハーフベスト（前半/後半最小）のラウンドIDを算出
       let bestScoreVal = Infinity;
       const bestRoundIds = new Set();
       let halfBestVal = Infinity;
