@@ -166,6 +166,7 @@
                   <div id="camera-guide-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div class="w-full h-[2px] bg-emerald-400/80"></div>
                     <div class="absolute h-full w-[2px] bg-white/40 border-l border-dashed border-white/70"></div>
+                    <div class="putting-grid-lines absolute inset-0 opacity-75" style="background-image: repeating-linear-gradient(to bottom, rgba(52,211,153,0.22) 0 1px, transparent 1px 16.666%), repeating-linear-gradient(to right, rgba(255,255,255,0.16) 0 1px, transparent 1px 12.5%); background-position: center center;"></div>
                   </div>
                   <div id="camera-status-overlay" class="hidden pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/35 text-white">
                     <span id="camera-countdown-num" class="text-6xl font-bold">3</span>
@@ -196,6 +197,7 @@
                 <div id="putting-guide-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
                   <div class="w-full h-[2px] bg-emerald-400/80"></div>
                   <div class="absolute h-full w-[2px] bg-white/40 border-l border-dashed border-white/70"></div>
+                  <div class="putting-grid-lines absolute inset-0 opacity-75" style="background-image: repeating-linear-gradient(to bottom, rgba(52,211,153,0.24) 0 1px, transparent 1px 16.666%), repeating-linear-gradient(to right, rgba(255,255,255,0.18) 0 1px, transparent 1px 12.5%); background-position: center center;"></div>
                 </div>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
@@ -203,7 +205,7 @@
                   <button type="button" data-speed="0.25" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700">0.25x</button>
                   <button type="button" data-speed="0.5" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700">0.5x</button>
                   <button type="button" data-speed="1" class="speed-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-golf-700 bg-golf-700 text-white">1.0x</button>
-                  <button type="button" id="toggle-guide-btn" class="ml-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700">ライン表示</button>
+                  <button type="button" id="toggle-guide-btn" class="ml-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800">グリッド表示: ON</button>
                 </div>
                 <div class="flex items-center gap-2">
                   <span id="video-filename" class="text-xs text-slate-500 truncate max-w-[140px]"></span>
@@ -308,11 +310,13 @@
                   <label class="space-y-0.5">
                     <span class="text-[10px] font-semibold text-slate-600">基準線オフセット (°)</span>
                     <div class="flex items-center gap-1">
-                      <input type="number" id="mat-line-offset-deg" step="0.1" min="-10" max="10" value="0.0" class="w-full rounded-lg border border-slate-300 px-2 py-1 bg-white text-[11px]">
-                      <button type="button" id="reset-mat-line-btn" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-700 shrink-0">0°</button>
-                    </div>
-                  </label>
+                    <button type="button" id="reset-mat-line-btn" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-700 shrink-0">0°</button>
+                  </div>
                 </div>
+                <label class="flex items-center gap-2 text-slate-700 cursor-pointer pt-1 border-t border-emerald-200/70">
+                  <input type="checkbox" id="bake-grid-to-ai-frames" checked class="accent-golf-700 rounded">
+                  <span>AI送信用4コマ画像に白線基準グリッドを重ねて送信</span>
+                </label>
               </div>
             </div>
 
@@ -670,6 +674,7 @@
     let selectedCompanionYear = 'all';
     let selectedChartYear = 'all';
     let showAllCompanions = false;
+    let gridOverlayEnabled = true;
 
     const SAMPLE_ROUNDS = [
       { id: 'sample-2025-1', date: '2025-07-19', course: 'ノースカントリーGC', frontCourse: 'OUT', backCourse: 'IN', frontScore: 51, backScore: 53, frontPutts: 18, backPutts: 20, score: 104, putts: 38, threePutts: 3, ob: 4, miss: 'スライス', companions: '田中 99, 佐藤 106', memo: '2025年夏ラウンド。' },
@@ -757,6 +762,23 @@
     function computeFaceAngleFromChoice(choice, offsetDeg = 0) {
       const base = choice === 'right' ? 1.0 : (choice === 'square' ? 0.0 : -1.0);
       return Number(Math.max(-15, Math.min(15, base - Number(offsetDeg || 0))).toFixed(1));
+    }
+
+    // 50cm基準の打ち出し角から横ズレ量（cm / mm / 球数）を算出
+    function computeLaunchOffsetCmAt50cm(angleDeg) {
+      const rad = (Number(angleDeg) || 0) * Math.PI / 180;
+      const offsetMm = Math.tan(rad) * LAUNCH_DISTANCE_MM;
+      const offsetCm = offsetMm / 10;
+      const balls = Math.abs(offsetMm) / OFFICIAL_BALL_DIAMETER_MM;
+      const sideLabel = offsetMm > 0.05 ? '右' : (offsetMm < -0.05 ? '左' : 'ストレート');
+      return {
+        offsetMm: Number(offsetMm.toFixed(1)),
+        offsetCm: Number(offsetCm.toFixed(1)),
+        balls: Number(balls.toFixed(1)),
+        label: Math.abs(offsetMm) < 0.05
+          ? '0.0mm（0.0cm / ズレなし）'
+          : `${sideLabel} ${Math.abs(offsetCm).toFixed(1)}cm（${Math.abs(offsetMm).toFixed(1)}mm / 約${balls.toFixed(1)}球）`
+      };
     }
 
     function updateCorrectionPreview() {
@@ -952,8 +974,77 @@
     });
 
     document.getElementById('toggle-guide-btn').addEventListener('click', () => {
-      document.getElementById('putting-guide-overlay').classList.toggle('hidden');
+      gridOverlayEnabled = !gridOverlayEnabled;
+      syncGridOverlays();
+      showToast(gridOverlayEnabled ? '白線基準グリッドを表示しました' : '白線基準グリッドを非表示にしました');
     });
+
+    function syncGridOverlays() {
+      const isPutting = analysisMode === 'putting';
+      const show = gridOverlayEnabled && isPutting;
+      document.getElementById('putting-guide-overlay')?.classList.toggle('hidden', !show);
+      document.getElementById('camera-guide-overlay')?.classList.toggle('hidden', !isPutting);
+      const btn = document.getElementById('toggle-guide-btn');
+      if (btn) {
+        btn.textContent = gridOverlayEnabled ? 'グリッド表示: ON' : 'グリッド表示: OFF';
+        btn.className = gridOverlayEnabled
+          ? 'ml-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800'
+          : 'ml-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700';
+      }
+      const cal = getCalibrationSettings();
+      const angleRad = (cal.offsetDeg * Math.PI) / 180;
+      document.querySelectorAll('.putting-grid-lines').forEach((el) => {
+        el.style.transform = `rotate(${cal.offsetDeg}deg)`;
+        el.style.transformOrigin = 'center center';
+        el.style.opacity = gridOverlayEnabled ? '0.8' : '0.15';
+      });
+      // オフセット角度を保持（将来的なCanvas描画でも参照）
+      void angleRad;
+    }
+
+    function drawMatCalibrationGridOnCanvas(ctx, width, height, offsetDeg = 0) {
+      const centerY = height / 2;
+      const centerX = width / 2;
+      const stepY = Math.max(18, height / 10);
+      const stepX = Math.max(24, width / 12);
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate((offsetDeg * Math.PI) / 180);
+
+      // 等間隔の水平・垂直グリッド（マット白線基準）
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      for (let y = -centerY; y <= centerY; y += stepY) {
+        ctx.beginPath();
+        ctx.moveTo(-centerX, y);
+        ctx.lineTo(centerX, y);
+        ctx.stroke();
+      }
+      for (let x = -centerX; x <= centerX; x += stepX) {
+        ctx.beginPath();
+        ctx.moveTo(x, -centerY);
+        ctx.lineTo(x, centerY);
+        ctx.stroke();
+      }
+
+      // 0.0° 基準ライン（マット白線）
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-centerX, 0);
+      ctx.lineTo(centerX, 0);
+      ctx.stroke();
+
+      // インパクト垂直基準線
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -centerY);
+      ctx.lineTo(0, centerY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     document.getElementById('clear-video-btn').addEventListener('click', () => {
       if (currentVideoUrl) { URL.revokeObjectURL(currentVideoUrl); currentVideoUrl = null; }
@@ -1128,6 +1219,8 @@
 
     async function extractVideoFrames(ratios) {
       if (!currentVideoUrl) return [];
+      const cal = getCalibrationSettings();
+      const bakeGrid = analysisMode === 'putting' && Boolean(document.getElementById('bake-grid-to-ai-frames')?.checked);
       return new Promise((resolve) => {
         const vid = document.createElement('video');
         vid.muted = true; vid.playsInline = true; vid.src = currentVideoUrl;
@@ -1148,6 +1241,9 @@
           vid.onseeked = () => {
             try {
               ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              if (bakeGrid) {
+                drawMatCalibrationGridOnCanvas(ctx, canvas.width, canvas.height, cal.offsetDeg);
+              }
               const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
               frames.push({ base64: dataUrl.split(',')[1] || '', ratio: ratios[idx] });
             } catch (e) {}
@@ -1285,6 +1381,34 @@
         const concern = Array.from(selectedConcerns)[0] || 'スライス';
         const club = document.getElementById('swing-club')?.value || 'アイアン（7I）';
         lastDiagnosisSnapshot = { mode: 'swing', travelDirection: 'auto', faceDeg: 0, launchDeg: 0 };
+        renderDiagnosisCards([
+          { label: '診断対象', heading: `${club} / ${concern}`, body: `抽出した${frames.length}コマのプレビュー診断です。${note ? `メモ: ${note}` : ''}` },
+          { label: '最優先ドリル', heading: `${concern}改善ハーフスイング`, body: '腰から腰の振り幅でインパクト時のフェース向きと軌道を安定させます。', highlight: true },
+          { label: '次回確認ポイント', heading: 'アドレスとリズム', body: 'ボール位置とグリップの向きを一定に保ち、8割の力感で振り切ります。' }
+        ], false);
+      }
+
+      statusEl.classList.add('hidden');
+      updateFeedbackLearningUI();
+      showToast(analysisMode === 'putting' ? 'パッティング分析（プレビュー）が完了しました' : 'フルスイング診断（プレビュー）が完了しました');
+    }
+
+    document.getElementById('diagnose-btn').addEventListener('click', runDiagnosis);
+
+    // フェイスアングル3択ボタン連動
+    document.querySelectorAll('.corr-face-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedFaceChoice = btn.dataset.faceChoice || 'square';
+        document.querySelectorAll('.corr-face-btn').forEach(b => {
+          const active = b.dataset.faceChoice === selectedFaceChoice;
+          b.className = active
+            ? 'corr-face-btn py-2 px-2 rounded-lg border border-golf-700 bg-golf-700 text-white font-bold text-xs'
+            : 'corr-face-btn py-2 px-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-xs';
+        });
+        updateCorrectionPreview();
+      });
+    });
+
     document.getElementById('corr-ball-count').addEventListener('change', (e) => {
       const val = Number(e.target.value);
       const sideEl = document.getElementById('corr-launch-side');
@@ -1383,7 +1507,7 @@
       document.getElementById('diag-badge').textContent = isPutting ? '公認球42.67mm基準' : 'フルスイング対策';
       document.getElementById('swing-options').classList.toggle('hidden', isPutting);
       document.getElementById('putting-options').classList.toggle('hidden', !isPutting);
-      document.getElementById('camera-guide-overlay').classList.toggle('hidden', !isPutting);
+      syncGridOverlays();
       updateMatCalibrationBadge();
       updateFeedbackLearningUI();
     }
@@ -1394,8 +1518,13 @@
       applyFramePreset(document.getElementById('frame-preset-select')?.value || 'auto');
     }));
     ['mat-white-line-detected', 'putt-travel-direction', 'mat-line-offset-deg'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', updateMatCalibrationBadge);
-      document.getElementById(id)?.addEventListener('input', updateMatCalibrationBadge);
+      document.getElementById(id)?.addEventListener('change', () => { updateMatCalibrationBadge(); syncGridOverlays(); });
+      document.getElementById(id)?.addEventListener('input', () => { updateMatCalibrationBadge(); syncGridOverlays(); });
+    });
+    document.getElementById('reset-mat-line-btn').addEventListener('click', () => {
+      document.getElementById('mat-line-offset-deg').value = '0.0';
+      updateMatCalibrationBadge();
+      syncGridOverlays();
     });
     document.getElementById('reset-mat-line-btn').addEventListener('click', () => {
       document.getElementById('mat-line-offset-deg').value = '0.0';
