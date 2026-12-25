@@ -138,6 +138,22 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
                   <label class="flex items-center gap-1">
+                    <span>画質:</span>
+                    <select id="rec-resolution" class="rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold">
+                      <option value="hd" selected>720p</option>
+                      <option value="fhd">1080p</option>
+                      <option value="uhd">4K</option>
+                    </select>
+                  </label>
+                  <label class="flex items-center gap-1">
+                    <span>FPS:</span>
+                    <select id="rec-fps" class="rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold">
+                      <option value="30">30fps</option>
+                      <option value="60" selected>60fps</option>
+                      <option value="120">120fps</option>
+                    </select>
+                  </label>
+                  <label class="flex items-center gap-1">
                     <span>タイマー:</span>
                     <select id="rec-countdown" class="rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold">
                       <option value="0">すぐ</option>
@@ -1091,11 +1107,47 @@
       }
       try {
         stopCameraStream();
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: cameraFacingMode } },
+        const resPreset = document.getElementById('rec-resolution')?.value || 'hd';
+        const fpsPreset = Math.max(24, Number(document.getElementById('rec-fps')?.value) || 60);
+        const sizeMap = {
+          hd: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          fhd: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+          uhd: { width: { ideal: 3840 }, height: { ideal: 2160 } }
+        };
+        const chosenSize = sizeMap[resPreset] || sizeMap.hd;
+        const primaryConstraints = {
+          video: {
+            facingMode: { ideal: cameraFacingMode },
+            width: chosenSize.width,
+            height: chosenSize.height,
+            frameRate: { ideal: fpsPreset, min: 30 }
+          },
           audio: false
-        });
-        document.getElementById('camera-live-video').srcObject = cameraStream;
+        };
+
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia(primaryConstraints);
+        } catch (constraintErr) {
+          // 端末・ブラウザが指定解像度/FPSを拒否した場合は段階的にフォールバック
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: cameraFacingMode },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 30 }
+            },
+            audio: false
+          });
+          showToast('指定の解像度/FPSに未対応のため720p/30fpsへフォールバックしました');
+        }
+
+        const videoEl = document.getElementById('camera-live-video');
+        videoEl.srcObject = cameraStream;
+        const trackSettings = cameraStream.getVideoTracks()[0]?.getSettings?.() || {};
+        if (trackSettings.width && trackSettings.height) {
+          const actualFps = trackSettings.frameRate ? ` / ${Math.round(trackSettings.frameRate)}fps` : '';
+          showToast(`カメラ起動: ${trackSettings.width}×${trackSettings.height}${actualFps}`);
+        }
         document.getElementById('camera-guide-overlay').classList.toggle('hidden', analysisMode !== 'putting');
         document.getElementById('camera-panel').classList.remove('hidden');
       } catch (err) {
@@ -1107,6 +1159,11 @@
     document.getElementById('switch-camera-btn').addEventListener('click', () => {
       cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
       openCameraPanel();
+    });
+    ['rec-resolution', 'rec-fps'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', () => {
+        if (cameraStream) openCameraPanel();
+      });
     });
     document.getElementById('close-camera-btn').addEventListener('click', () => {
       stopCameraStream();
@@ -1232,8 +1289,13 @@
         const cleanup = () => { vid.removeAttribute('src'); vid.load(); resolve(frames); };
         vid.onloadedmetadata = () => {
           const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 2;
-          canvas.width = Math.min(640, vid.videoWidth || 480);
-          canvas.height = Math.min(360, vid.videoHeight || 270);
+          const srcW = vid.videoWidth || 1280;
+          const srcH = vid.videoHeight || 720;
+          const maxW = 1280;
+          const maxH = 720;
+          const scale = Math.min(1, maxW / srcW, maxH / srcH);
+          canvas.width = Math.max(320, Math.round(srcW * scale));
+          canvas.height = Math.max(180, Math.round(srcH * scale));
           const seekNext = () => {
             if (idx >= ratios.length) { cleanup(); return; }
             vid.currentTime = Math.min(dur - 0.05, Math.max(0, (ratios[idx] / 100) * dur));
@@ -1244,7 +1306,7 @@
               if (bakeGrid) {
                 drawMatCalibrationGridOnCanvas(ctx, canvas.width, canvas.height, cal.offsetDeg);
               }
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
               frames.push({ base64: dataUrl.split(',')[1] || '', ratio: ratios[idx] });
             } catch (e) {}
             idx += 1;
@@ -1792,22 +1854,67 @@
       if (!chartRounds.length) { c.innerHTML = '<div class="h-52 flex items-center justify-center text-xs text-slate-400">データがありません</div>'; return; }
       const scores = chartRounds.map(r => Number(r.score) || 0);
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-      const maxVal = Math.max(110, ...scores) + 12;
-      const h = 220, top = 30, bottom = 36, left = 40, bw = 42, gap = 14;
+      const maxVal = Math.max(110, ...scores) + 14;
+      const h = 230, top = 36, bottom = 36, left = 40, bw = 24, gap = 8;
       const w = Math.max(480, left + 16 + chartRounds.length * (bw + gap));
       const plotH = h - top - bottom;
       const yOf = v => top + ((maxVal - v) / maxVal) * plotH;
+
+      // ベストスコア（18H合計最小）とハーフベスト（前半/後半最小）のラウンドIDを算出
+      let bestScoreVal = Infinity;
+      const bestRoundIds = new Set();
+      let halfBestVal = Infinity;
+      const halfBestRoundIds = new Set();
+      chartRounds.forEach(r => {
+        if (Number.isFinite(r.score)) {
+          if (r.score < bestScoreVal) { bestScoreVal = r.score; bestRoundIds.clear(); bestRoundIds.add(r.id); }
+          else if (r.score === bestScoreVal) { bestRoundIds.add(r.id); }
+        }
+        [r.frontScore, r.backScore].filter(Number.isFinite).forEach(hs => {
+          if (hs < halfBestVal) { halfBestVal = hs; halfBestRoundIds.clear(); halfBestRoundIds.add(r.id); }
+          else if (hs === halfBestVal) { halfBestRoundIds.add(r.id); }
+        });
+      });
+
+      const renderCrownSvg = (cx, cy, fill, stroke, titleText) => `
+        <g transform="translate(${(cx - 7.5).toFixed(1)}, ${(cy - 6).toFixed(1)})">
+          <title>${titleText}</title>
+          <path d="M1.2 10.5 L2.5 3.8 L6 7 L7.5 2.5 L9 7 L12.5 3.8 L13.8 10.5 Z" fill="${fill}" stroke="${stroke}" stroke-width="1" stroke-linejoin="round" />
+          <rect x="1.8" y="10.5" width="11.4" height="1.9" rx="0.7" fill="${fill}" stroke="${stroke}" stroke-width="0.8" />
+        </g>
+      `;
+
       const bars = chartRounds.map((r, i) => {
-        const x = left + 12 + i * (bw + gap);
+        const x = left + 10 + i * (bw + gap);
         const s = Number(r.score) || 0;
         const p = Math.min(s, Number(r.putts) || 0);
         const sy = yOf(s), py = yOf(p);
         const label = (r.date || '').slice(5);
+        const cx = x + bw / 2;
+        const crownBaseY = Math.max(12, sy - 11);
+        const isBest = bestRoundIds.has(r.id);
+        const isHalfBest = halfBestRoundIds.has(r.id);
+
+        let crownHtml = '';
+        if (isBest && isHalfBest) {
+          crownHtml =
+            renderCrownSvg(cx - 7, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`) +
+            renderCrownSvg(cx + 7, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        } else if (isBest) {
+          crownHtml = renderCrownSvg(cx, crownBaseY, '#facc15', '#b45309', `ベストスコア (${bestScoreVal})`);
+        } else if (isHalfBest) {
+          crownHtml = renderCrownSvg(cx, crownBaseY, '#e2e8f0', '#475569', `ハーフベスト (${halfBestVal})`);
+        }
+
         return `
-          <rect x="${x}" y="${sy.toFixed(1)}" width="${bw}" height="${Math.max(4, top + plotH - sy).toFixed(1)}" rx="3" fill="#38bdf8" />
-          <rect x="${x}" y="${py.toFixed(1)}" width="${bw}" height="${Math.max(2, top + plotH - py).toFixed(1)}" rx="2" fill="#84cc16" />
-          <text x="${x + bw / 2}" y="${(sy + 14).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${s}</text>
-          <text x="${x + bw / 2}" y="${h - 14}" text-anchor="middle" font-size="10" fill="#334155">${label}</text>
+          <g>
+            ${crownHtml}
+            <rect x="${x}" y="${sy.toFixed(1)}" width="${bw}" height="${Math.max(4, top + plotH - sy).toFixed(1)}" rx="3" fill="#38bdf8" />
+            <rect x="${x}" y="${py.toFixed(1)}" width="${bw}" height="${Math.max(2, top + plotH - py).toFixed(1)}" rx="2" fill="#84cc16" />
+            <text x="${cx}" y="${(sy + 13).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${s}</text>
+            <text x="${cx}" y="${h - 14}" text-anchor="middle" font-size="9.5" fill="#334155">${label}</text>
+            <title>${r.date} ${r.course || ''} / スコア: ${s} / パット: ${p}</title>
+          </g>
         `;
       }).join('');
       const ay = yOf(avg);
